@@ -1,0 +1,432 @@
+Discord tools from exodus-serpent-saga, one file per section. Each section starts with a line '===== FILE: <path> =====' and runs until the next such line; recreate each file at <path> with that exact content. The two images come as separate attachments: tools/discord/art/icon.png and tools/discord/art/banner.jpg.
+===== FILE: MOVE-NOTES.md =====
+# Discord tools moved from exodus-serpent-saga
+
+Copy `tools/discord/` and `.github/workflows/discord-daily.yml` as they are (they
+only depend on each other, Bun and the two secrets) and delete this file after.
+
+Add to AGENTS.md (project notes):
+
+- Discord server (Bible Games Project, bot token in `DISCORD_BOT_TOKEN`, needs discord.com allowed): `bun tools/discord/setup.ts` creates the channels, rules, welcome screen and AutoMod (only what is missing); `tools/discord/discord.ts` holds the server id, the games list and a REST helper; `bun tools/discord/art.ts` sets the bot avatar/banner from `tools/discord/art/` (the server icon is the owner's company logo: never replace it). `tools/discord/daily.ts` (run nightly at 23:30 UTC by `.github/workflows/discord-daily.yml`, secrets `DISCORD_BOT_TOKEN` and `UPLOAD_POST_BGP_API_KEY`) posts the Bible question of the day from `questions.json` and announces the reel each game posted that day (every `GAMES` entry with an Upload-Post `profile`: Eden to Heaven `Brand_1_RPG`, True Christ `Brand_3_PolygonBible`, Exodus Survivors `Brand_2_BibleFun`). Permanent invite: https://discord.gg/fY465r2kDx
+
+Owner's rules to keep in mind (put the lasting ones in AGENTS.md too):
+- The Discord server is English only.
+- Never replace the server icon: it is the owner's company logo. `art.ts` only sets the bot's avatar and banner.
+- Social bios and reel descriptions link only to Steam, never to the Discord (the Discord is linked from the Steam pages).
+- Daily reels per brand on Upload-Post (key UPLOAD_POST_BGP_API_KEY, header `Authorization: Apikey <key>`; history `limit` must be 20 or 50):
+  Brand_1_RPG = Eden to Heaven (~16:52 UTC), Brand_3_PolygonBible = True Christ (~20:00 UTC), Brand_2_BibleFun = Exodus Survivors (23:00 UTC).
+- `questions.json` index 0 (the burning bush) was posted by hand on 2026-11-29.
+- The workflow needs the repository secrets DISCORD_BOT_TOKEN and UPLOAD_POST_BGP_API_KEY in this repo.
+- Only discord.com is reachable from the build server (cdn.discordapp.com is not).
+===== FILE: tools/discord/discord.ts =====
+// Shared bits for the Discord tools: the server, the Steam page and a small
+// REST client that waits when Discord rate-limits. The bot token comes from
+// DISCORD_BOT_TOKEN and is never written anywhere.
+export const GUILD = "1576523586905309264"; // Bible Games Project
+export const STEAM = "https://store.steampowered.com/app/4102420/Exodus_Survivors/";
+
+// Our games, as shown in #welcome and #our-games. `links`: [store, url]; without
+// links `where` is shown instead; a store with an empty url is shown as plain text. `wishlist`: not out yet, on Steam's wishlist.
+// `profile`: its Upload-Post brand, which posts one reel a day (announced by daily.ts).
+export const GAMES: { name: string; emoji: string; where: string; links: [string, string][]; wishlist?: boolean; profile?: string }[] = [
+  { name: "Didactic Jesus Game", emoji: "✝️", where: "Steam, Google Play and the App Store", links: [["Steam", "https://store.steampowered.com/app/2138140/Didactic_Jesus_Game/"], ["Google Play", ""], ["App Store", ""]] },
+  { name: "The Lost Sheep", emoji: "🐑", where: "Steam, Google Play and the App Store", links: [["Steam", "https://store.steampowered.com/app/2298350/The_Lost_Sheep/"], ["Google Play", ""], ["App Store", ""]] },
+  { name: "Bible Unlocked", emoji: "📖", where: "Google Play and the App Store", links: [] },
+  { name: "True Christ", emoji: "👑", where: "Steam", links: [["Steam", "https://store.steampowered.com/app/4244150/True_Christ/"]], wishlist: true, profile: "Brand_3_PolygonBible" },
+  { name: "Eden to Heaven", emoji: "🌿", where: "Steam page coming very soon", links: [], wishlist: true, profile: "Brand_1_RPG" },
+  { name: "Exodus Survivors", emoji: "🏜️", where: "Steam", links: [["Steam", STEAM]], wishlist: true, profile: "Brand_2_BibleFun" },
+];
+
+const TOKEN = process.env.DISCORD_BOT_TOKEN;
+if (!TOKEN) throw new Error("DISCORD_BOT_TOKEN is not set");
+
+export async function api(method: string, path: string, body?: unknown): Promise<any> {
+  for (let i = 0; ; i++) {
+    const r = await fetch(`https://discord.com/api/v10${path}`, {
+      method,
+      headers: { Authorization: `Bot ${TOKEN}`, ...(body && !(body instanceof FormData) ? { "Content-Type": "application/json" } : {}) },
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
+    });
+    if (r.status === 429 && i < 5) {
+      const b = await r.json().catch(() => ({}));
+      await new Promise((ok) => setTimeout(ok, ((b as { retry_after?: number }).retry_after ?? 2) * 1000 + 250));
+      continue;
+    }
+    if (r.status === 204) return null;
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${JSON.stringify(out).slice(0, 400)}`);
+    return out;
+  }
+}
+===== FILE: tools/discord/setup.ts =====
+// Sets up the Bible Games Project Discord server through the bot (token in
+// DISCORD_BOT_TOKEN, never written anywhere). Safe to run again: it only creates
+// what is missing (channels by name) and only posts a pinned text in a channel
+// that has none from the bot yet (or updates the bot's text when it changed).
+//
+//   bun tools/discord/setup.ts
+import { api, GUILD, GAMES, STEAM } from "./discord";
+
+const TEXT = 0, VOICE = 2, CATEGORY = 4, NEWS = 5, FORUM = 15;
+const SEND = 1n << 11n, VIEW = 1n << 10n, REACT = 1n << 6n, THREAD_SEND = 1n << 38n;
+const readOnly = (everyone: string) => [{ id: everyone, type: 0, deny: String(SEND), allow: String(REACT) }];
+const hidden = (everyone: string) => [{ id: everyone, type: 0, deny: String(VIEW) }];
+
+type Ch = { id: string; name: string; type: number; parent_id: string | null };
+const everyone = GUILD;
+let channels: Ch[] = await api("GET", `/guilds/${GUILD}/channels`);
+const find = (name: string, type?: number) => channels.find((c) => c.name.toLowerCase() === name.toLowerCase() && (type == null || c.type === type));
+
+async function ensure(name: string, type: number, extra: Record<string, unknown> = {}, rename: string[] = []): Promise<Ch> {
+  let c = find(name, type) ?? rename.map((n) => find(n, type)).find(Boolean);
+  if (c) {
+    c = await api("PATCH", `/channels/${c.id}`, { name, ...extra });
+  } else {
+    c = await api("POST", `/guilds/${GUILD}/channels`, { name, type, ...extra });
+  }
+  channels = [...channels.filter((x) => x.id !== c!.id), c!];
+  console.log("channel", type, name);
+  return c!;
+}
+
+// 1. Community features need a rules channel, an updates channel for Discord's
+// notices, a verified-email requirement and the media filter.
+const start = await ensure("📌 START HERE", CATEGORY, { position: 0 }, ["Canales de texto"]);
+const rules = await ensure("rules", TEXT, { parent_id: start.id, position: 1, topic: "How we treat each other here.", permission_overwrites: readOnly(everyone) });
+const team = await ensure("team", TEXT, { parent_id: start.id, position: 9, topic: "Team only: Discord notices and moderation.", permission_overwrites: hidden(everyone) });
+await api("PATCH", `/guilds/${GUILD}`, {
+  verification_level: 1, explicit_content_filter: 2, default_message_notifications: 1,
+  features: ["COMMUNITY"], rules_channel_id: rules.id, public_updates_channel_id: team.id,
+  preferred_locale: "en-US",
+  description: "Games about the stories of the Bible. News, Bible questions and a kind place to talk about them.",
+});
+console.log("community on");
+
+// 2. Channels.
+const welcome = await ensure("welcome", TEXT, { parent_id: start.id, position: 0, topic: "Start here: who we are and what to do first.", permission_overwrites: readOnly(everyone) });
+let news: Ch;
+try { news = await ensure("announcements", NEWS, { parent_id: start.id, position: 2, topic: "New games, updates and videos.", permission_overwrites: readOnly(everyone) }); }
+catch { news = await ensure("announcements", TEXT, { parent_id: start.id, position: 2, topic: "New games, updates and videos.", permission_overwrites: readOnly(everyone) }); }
+
+const games = await ensure("🎮 GAMES", CATEGORY, { position: 1 });
+await ensure("games-chat", TEXT, { parent_id: games.id, position: 0, topic: "Talk about any of our games: tips, favourite moments, questions." }, ["exodus-survivors"]);
+const ourGames = await ensure("our-games", TEXT, { parent_id: games.id, position: 1, topic: "All our games and where to get them.", permission_overwrites: readOnly(everyone) }, ["play-the-demos"]);
+let feedback: Ch;
+const feedbackTopic = "Played one of our games? Tell us what you liked, what was hard and what broke. One post per idea or bug.";
+try {
+  feedback = await ensure("feedback", FORUM, {
+    parent_id: games.id, position: 2, topic: feedbackTopic,
+    available_tags: [{ name: "Bug", emoji_name: "🐞" }, { name: "Idea", emoji_name: "💡" }, { name: "Loved it", emoji_name: "❤️" }, { name: "Too hard", emoji_name: "😵" }],
+  });
+} catch { feedback = await ensure("feedback", TEXT, { parent_id: games.id, position: 2, topic: feedbackTopic }); }
+
+const bible = await ensure("📖 BIBLE", CATEGORY, { position: 2 });
+const question = await ensure("bible-question", TEXT, { parent_id: bible.id, position: 0, topic: "A new Bible question every day. Answer in the thread, no spoilers in the channel!",
+  permission_overwrites: [{ id: everyone, type: 0, deny: String(SEND), allow: String(REACT | THREAD_SEND) }] });
+const talk = await ensure("bible-talk", TEXT, { parent_id: bible.id, position: 1, topic: "Questions and thoughts about the Bible. Everyone is welcome, with grace." });
+const prayer = await ensure("prayer-requests", TEXT, { parent_id: bible.id, position: 2, topic: "Share what you'd like prayer for, and pray for others. Be kind." });
+
+const community = await ensure("💬 COMMUNITY", CATEGORY, { position: 3 });
+const general = await ensure("general", TEXT, { parent_id: community.id, position: 0, topic: "Say hi and chat about anything (family-friendly)." });
+const intro = await ensure("introduce-yourself", TEXT, { parent_id: community.id, position: 1, topic: "Who are you, where are you from, and what's your favourite Bible story?" });
+// The server is English only (owner's choice).
+for (const c of channels.filter((c) => c.name === "español")) await api("DELETE", `/channels/${c.id}`);
+const voiceCat = await ensure("🔊 VOICE", CATEGORY, { position: 4 }, ["Canales de voz"]);
+await ensure("Hangout", VOICE, { parent_id: voiceCat.id }, ["General"]);
+
+await api("PATCH", `/guilds/${GUILD}`, { system_channel_id: general.id, system_channel_flags: 0 });
+
+// 3. Welcome screen (shown to every new member).
+await api("PATCH", `/guilds/${GUILD}/welcome-screen`, {
+  enabled: true,
+  description: "Games about the stories of the Bible, and a kind place to talk about them.",
+  welcome_channels: [
+    { channel_id: welcome.id, description: "Start here", emoji_name: "👋" },
+    { channel_id: ourGames.id, description: "Our games", emoji_name: "🎮" },
+    { channel_id: question.id, description: "Today's Bible question", emoji_name: "📖" },
+    { channel_id: intro.id, description: "Say hello", emoji_name: "🙋" },
+  ],
+});
+console.log("welcome screen");
+
+// 4. AutoMod: spam, mass mentions, slurs/sexual/profanity and invites to other servers.
+// People who manage the server (the team, the bot) are never blocked.
+const rulesNow: { name: string }[] = await api("GET", `/guilds/${GUILD}/auto-moderation/rules`);
+const block = [{ type: 1, metadata: { custom_message: "This message was blocked by our rules. Please keep it kind and family-friendly." } }];
+const auto = [
+  { name: "Spam", trigger_type: 3, actions: [{ type: 1, metadata: {} }] },
+  { name: "Mass mentions", trigger_type: 5, trigger_metadata: { mention_total_limit: 5, mention_raid_protection_enabled: true }, actions: block },
+  { name: "Bad words", trigger_type: 4, trigger_metadata: { presets: [1, 2, 3] }, actions: block },
+  { name: "Invites to other servers", trigger_type: 1, trigger_metadata: { keyword_filter: ["*discord.gg/*", "*discord.com/invite/*"] }, actions: block },
+];
+for (const r of auto) {
+  if (rulesNow.some((x) => x.name === r.name)) continue;
+  await api("POST", `/guilds/${GUILD}/auto-moderation/rules`, { ...r, event_type: 1, enabled: true });
+  console.log("automod", r.name);
+}
+
+// 5. Roles.
+const roles: { name: string; id: string }[] = await api("GET", `/guilds/${GUILD}/roles`);
+const role = async (name: string, color: number, hoist: boolean) =>
+  roles.find((r) => r.name === name) ?? (await api("POST", `/guilds/${GUILD}/roles`, { name, color, hoist, mentionable: true }));
+await role("Team", 0xffc93c, true);
+await role("Tester", 0x4fc3f7, true);
+
+// 6. The texts, pinned (only where the bot has not posted yet).
+const me: { id: string } = await api("GET", "/users/@me");
+async function post(ch: Ch, content: string, pin = true) {
+  const last: { id: string; content: string; author: { id: string } }[] = await api("GET", `/channels/${ch.id}/messages?limit=50`);
+  const mine = last.filter((m) => m.author.id === me.id).at(-1); // the oldest one
+  if (mine) {
+    if (mine.content !== content) { await api("PATCH", `/channels/${ch.id}/messages/${mine.id}`, { content }); console.log("updated in", ch.name); }
+    return;
+  }
+  const m: { id: string } = await api("POST", `/channels/${ch.id}/messages`, { content, allowed_mentions: { parse: [] } });
+  if (pin) await api("PUT", `/channels/${ch.id}/pins/${m.id}`);
+  console.log("posted in", ch.name);
+}
+
+const gameLine = (g: (typeof GAMES)[number]) =>
+  `${g.emoji} **${g.name}**: ${g.links.length ? g.links.map(([where, url]) => (url ? `[${where}](<${url}>)` : where)).join(" · ") : g.where}`;
+const out = GAMES.filter((g) => !g.wishlist), soon = GAMES.filter((g) => g.wishlist);
+const gamesText = `**Play now**
+${out.map(gameLine).join("\n")}
+
+**Coming soon: add them to your Steam wishlist**
+${soon.map(gameLine).join("\n")}`;
+
+await post(welcome, `# Welcome to Bible Games Project! 👋
+We make video games about the stories of the Bible, so more people can discover them in a fun way.
+
+${gamesText}
+
+**Start here**
+1. Read the <#${rules.id}>.
+2. Say hello in <#${intro.id}>.
+3. Play one of our games and tell us what you think in <#${feedback.id}>.
+4. Answer today's question in <#${question.id}>.
+
+News about our games goes to <#${news.id}>.`);
+
+await post(rules, `# Rules
+1. **Be kind.** Disagreeing is fine; insults, harassment and hate are not.
+2. **Keep it family-friendly.** No sexual, violent or shocking content.
+3. **No spam, scams or ads.** Ask the team before sharing your own projects.
+4. **Talk about faith with grace.** People of every background are welcome here. Share, ask and listen; nobody needs to win an argument.
+5. **Use the right channel**, and please write in English so everyone can join in.
+6. **Follow Discord's Terms of Service and Community Guidelines.**
+
+The team may remove messages or members that break these rules. Thank you for making this a good place! 🙏`);
+
+await post(ourGames, `# Our games 🎮
+${gamesText}
+
+Played one? Tell us what you liked, what was hard and what broke in <#${feedback.id}>. Every message is read by the team. Demos and test builds will be posted here too: ask for the **Tester** role in <#${general.id}> to try them first.`);
+
+await post(news, `# Hello, world! 📣
+The Bible Games Project community is open. Here you'll find news about our games, new releases and the videos we publish every day.
+
+Wishlist **Exodus Survivors** on Steam: ${STEAM}`, false);
+
+console.log("done");
+===== FILE: tools/discord/daily.ts =====
+// The daily Discord post, run by .github/workflows/discord-daily.yml at 23:30 UTC
+// (after the last game's reel goes out at 23:00 UTC):
+// - answers yesterday's Bible question in its thread and posts today's
+//   (tools/discord/questions.json, one a day from QUESTIONS_START, then it loops);
+// - announces in #announcements the reel each game's channel published in the
+//   last day and that is not announced yet (Upload-Post history of every game's
+//   profile in GAMES, UPLOAD_POST_BGP_API_KEY).
+// Running it twice the same day does nothing new.
+//
+//   bun tools/discord/daily.ts [--dry]
+import fs from "node:fs";
+import path from "node:path";
+import { api, GAMES, GUILD } from "./discord";
+
+const DRY = process.argv.includes("--dry");
+const QUESTIONS_START = Date.UTC(2026, 10, 28); // day 0; the first question was posted by hand on Nov 29
+const QTITLE = "# 📖 Question of the day";
+const questions: { q: string; a: string; ref: string }[] = JSON.parse(fs.readFileSync(path.join(import.meta.dir, "questions.json"), "utf8"));
+
+type Msg = { id: string; content: string; author: { id: string }; thread?: { id: string } };
+const me: { id: string } = await api("GET", "/users/@me");
+const channels: { id: string; name: string }[] = await api("GET", `/guilds/${GUILD}/channels`);
+const channel = (name: string) => {
+  const c = channels.find((x) => x.name === name);
+  if (!c) throw new Error(`no #${name}: run tools/discord/setup.ts`);
+  return c.id;
+};
+const mine = async (ch: string): Promise<Msg[]> => ((await api("GET", `/channels/${ch}/messages?limit=50`)) as Msg[]).filter((m) => m.author.id === me.id);
+
+async function send(ch: string, content: string, file?: string): Promise<Msg | null> {
+  if (DRY) { console.log(`--- #${channels.find((c) => c.id === ch)?.name ?? ch}${file ? ` + ${path.basename(file)}` : ""}\n${content}`); return null; }
+  if (!file) return api("POST", `/channels/${ch}/messages`, { content, allowed_mentions: { parse: [] } });
+  const f = new FormData();
+  f.append("payload_json", JSON.stringify({ content, allowed_mentions: { parse: [] }, attachments: [{ id: 0, filename: path.basename(file) }] }));
+  f.append("files[0]", new Blob([fs.readFileSync(file)], { type: "image/jpeg" }), path.basename(file));
+  return api("POST", `/channels/${ch}/messages`, f);
+}
+
+// 1. The Bible question.
+{
+  const ch = channel("bible-question");
+  const day = Math.floor((Date.now() - QUESTIONS_START) / 86400e3);
+  const today = questions[((day % questions.length) + questions.length) % questions.length];
+  const posted = (await mine(ch)).filter((m) => m.content.startsWith(QTITLE));
+  const last = posted[0];
+  if (last?.content.includes(today.q)) console.log("question already posted today");
+  else {
+    if (last) {
+      const prev = questions.find((x) => last.content.includes(x.q));
+      if (prev) {
+        const answer = `✅ **Answer:** ${prev.a}\n📖 ${prev.ref}`;
+        // The thread started from a message has the message's id.
+        try { await send(last.id, answer); } catch { await send(ch, `${answer}\n(Question: ${prev.q})`); }
+      }
+    }
+    const m = await send(ch, `${QTITLE}\n${today.q}\n\nAnswer in the thread below 👇 (the answer comes tomorrow)`);
+    if (m) await api("POST", `/channels/${ch}/messages/${m.id}/threads`, { name: `Answers: ${today.q}`.slice(0, 95), auto_archive_duration: 1440 });
+    console.log("question", today.q);
+  }
+}
+
+// 2. Each game's reel of the last day (every brand on Upload-Post posts one a day):
+// one message per reel, with the YouTube link (Discord shows the video) and the others.
+{
+  const ch = channel("announcements");
+  const done = (await mine(ch)).map((m) => m.content).join("\n");
+  type H = { platform: string; success: boolean; post_url?: string; upload_timestamp: string; post_title?: string };
+  const key = process.env.UPLOAD_POST_BGP_API_KEY;
+  if (!key) console.log("no UPLOAD_POST_BGP_API_KEY: no reel announcements");
+  for (const g of key ? GAMES.filter((x) => x.profile) : []) {
+    const r = await fetch(`https://api.upload-post.com/api/uploadposts/history?profile_username=${g.profile}&limit=20`, { headers: { Authorization: `Apikey ${key}` } });
+    const history = (((await r.json().catch(() => ({}))) as { history?: H[] }).history ?? []).filter((h) => h.success && h.post_url);
+    const yt = history.filter((h) => h.platform === "youtube" && Date.parse(h.upload_timestamp) > Date.now() - 26 * 3600e3);
+    for (const v of yt) {
+      if (done.includes(v.post_url!)) continue;
+      // The same reel on the other networks: uploaded within minutes of the YouTube one.
+      const t = Date.parse(v.upload_timestamp);
+      const other = (pl: string) => history.find((h) => h.platform === pl && Math.abs(Date.parse(h.upload_timestamp) - t) < 20 * 60e3)?.post_url;
+      const links = [["TikTok", other("tiktok")], ["Instagram", other("instagram")], ["Facebook", other("facebook")]].filter(([, u]) => u);
+      const title = (v.post_title ?? "").split("\n")[0].replace(/\s*(\|\s*)?(#\w+\s*)+$/u, "").replace(/\s*\|\s*$/, "").trim();
+      const steam = g.links.find(([n, u]) => n === "Steam" && u)?.[1];
+      await send(ch, `# 🎬 ${title}
+${g.emoji} New video from **${g.name}**
+▶️ ${v.post_url}
+${links.length ? `Also on ${links.map(([n, u]) => `[${n}](<${u}>)`).join(" · ")}\n` : ""}${steam ? `🎮 Wishlist **${g.name}** on Steam: <${steam}>` : `🎮 **${g.name}** is coming soon to Steam!`}`);
+      console.log("announced", g.name, title);
+    }
+  }
+}
+===== FILE: tools/discord/art.ts =====
+// Puts the art in tools/discord/art/ on the bot (avatar and profile banner).
+// The server icon is the owner's company logo, set by the owner: never replace it.
+//
+//   bun tools/discord/art.ts
+import fs from "node:fs";
+import { api } from "./discord";
+
+const uri = (file: string, type: string) => `data:${type};base64,${fs.readFileSync(`${import.meta.dir}/art/${file}`).toString("base64")}`;
+await api("PATCH", "/users/@me", { avatar: uri("icon.png", "image/png"), banner: uri("banner.jpg", "image/jpeg") });
+console.log("bot avatar and banner");
+===== FILE: tools/discord/questions.json =====
+[
+ { "q": "When God spoke to Moses from the burning bush, what did He tell him to take off, and why?", "a": "His sandals, because the place where he was standing was holy ground.", "ref": "Exodus 3:5" },
+ { "q": "How many plagues did God send on Egypt?", "a": "Ten. The last one was the death of the firstborn, and after it Pharaoh let Israel go.", "ref": "Exodus 7-12" },
+ { "q": "Who was Moses' brother, who spoke for him before Pharaoh?", "a": "Aaron.", "ref": "Exodus 4:14-16" },
+ { "q": "What did God give Israel to eat in the desert every morning, and what did it taste like?", "a": "Manna. It was white and tasted like wafers made with honey.", "ref": "Exodus 16:31" },
+ { "q": "How many years did Israel wander in the wilderness?", "a": "Forty years.", "ref": "Numbers 14:33-34" },
+ { "q": "On which mountain did God give Moses the Ten Commandments?", "a": "Mount Sinai.", "ref": "Exodus 19:20; 31:18" },
+ { "q": "What did the Israelites make while Moses was up on the mountain?", "a": "A golden calf, which they worshipped.", "ref": "Exodus 32:4" },
+ { "q": "Which two spies trusted God and said Israel could take the Promised Land?", "a": "Joshua and Caleb.", "ref": "Numbers 14:6-9" },
+ { "q": "Which animal spoke to Balaam?", "a": "His donkey!", "ref": "Numbers 22:28" },
+ { "q": "What did Moses lift up on a pole so that people bitten by snakes could live?", "a": "A bronze serpent. Whoever looked at it lived.", "ref": "Numbers 21:8-9" },
+ { "q": "Who led the women in song with a tambourine after Israel crossed the Red Sea?", "a": "Miriam the prophetess, the sister of Aaron.", "ref": "Exodus 15:20-21" },
+ { "q": "Who led Israel into the Promised Land after Moses died?", "a": "Joshua.", "ref": "Joshua 1:1-2" },
+ { "q": "Which city's walls fell after Israel marched around it for seven days?", "a": "Jericho.", "ref": "Joshua 6:20" },
+ { "q": "How many smooth stones did David pick up before facing Goliath?", "a": "Five. He only needed one.", "ref": "1 Samuel 17:40, 49" },
+ { "q": "What was the secret of Samson's strength, according to what he told Delilah?", "a": "He was a Nazirite to God, and a razor had never touched his head.", "ref": "Judges 16:17" },
+ { "q": "How long was Jonah inside the great fish?", "a": "Three days and three nights.", "ref": "Jonah 1:17" },
+ { "q": "To which great city did God send Jonah?", "a": "Nineveh.", "ref": "Jonah 1:2" },
+ { "q": "Why didn't the lions hurt Daniel in the den?", "a": "God sent His angel and shut the lions' mouths.", "ref": "Daniel 6:22" },
+ { "q": "What were the names of Daniel's three friends thrown into the fiery furnace?", "a": "Shadrach, Meshach and Abednego.", "ref": "Daniel 3:12-20" },
+ { "q": "How many days and nights did it rain in Noah's flood?", "a": "Forty days and forty nights.", "ref": "Genesis 7:12" },
+ { "q": "What sign did God give Noah as a promise after the flood?", "a": "The rainbow.", "ref": "Genesis 9:13" },
+ { "q": "How old was Abraham when his son Isaac was born?", "a": "One hundred years old.", "ref": "Genesis 21:5" },
+ { "q": "Who wrestled with God and was given the name Israel?", "a": "Jacob.", "ref": "Genesis 32:28" },
+ { "q": "What special gift did Jacob give his son Joseph?", "a": "A richly decorated robe, often called the coat of many colours.", "ref": "Genesis 37:3" },
+ { "q": "Which queen risked her life to save her people, saying \"if I perish, I perish\"?", "a": "Queen Esther.", "ref": "Esther 4:16" },
+ { "q": "Who said: \"Where you go I will go, and your people will be my people\"?", "a": "Ruth, to her mother-in-law Naomi.", "ref": "Ruth 1:16" },
+ { "q": "Which prophet was taken up to heaven in a whirlwind?", "a": "Elijah.", "ref": "2 Kings 2:11" },
+ { "q": "Which king asked God for wisdom and later built the Temple in Jerusalem?", "a": "Solomon.", "ref": "1 Kings 3:9-12; 6:14" },
+ { "q": "What did God create on the first day?", "a": "Light. God said \"Let there be light\" and separated the light from the darkness.", "ref": "Genesis 1:3-5" },
+ { "q": "What is the shortest verse in most English Bibles?", "a": "\"Jesus wept.\"", "ref": "John 11:35" },
+ { "q": "In which town was Jesus born?", "a": "Bethlehem.", "ref": "Matthew 2:1; Luke 2:4-7" },
+ { "q": "What was Jesus' first miracle in the Gospel of John?", "a": "He turned water into wine at a wedding in Cana.", "ref": "John 2:1-11" },
+ { "q": "How many loaves and fish did Jesus use to feed five thousand men?", "a": "Five loaves and two fish, and there were twelve baskets left over.", "ref": "Matthew 14:17-21" },
+ { "q": "Which disciple denied knowing Jesus three times?", "a": "Peter. Jesus later restored him.", "ref": "Luke 22:54-62; John 21:15-17" },
+ { "q": "How many apostles did Jesus choose?", "a": "Twelve.", "ref": "Luke 6:13" },
+ { "q": "What did Peter, Andrew, James and John do for a living before following Jesus?", "a": "They were fishermen.", "ref": "Matthew 4:18-21" },
+ { "q": "Who climbed a sycamore tree to see Jesus?", "a": "Zacchaeus, a short tax collector.", "ref": "Luke 19:2-4" },
+ { "q": "In Jesus' parable, how many sheep did the shepherd leave to go find the lost one?", "a": "Ninety-nine. And there is joy in heaven over one sinner who repents.", "ref": "Luke 15:4-7" },
+ { "q": "In Jesus' parable, who stopped to help the wounded man on the road?", "a": "A Samaritan, after a priest and a Levite passed by.", "ref": "Luke 10:30-37" },
+ { "q": "Which commandment did Jesus call the greatest?", "a": "Love the Lord your God with all your heart, soul and mind. The second is like it: love your neighbour as yourself.", "ref": "Matthew 22:37-39" },
+ { "q": "In the parable of the prodigal son, what job did the son end up doing when his money ran out?", "a": "Feeding pigs.", "ref": "Luke 15:15" },
+ { "q": "Who did Jesus raise from the dead after four days in the tomb?", "a": "Lazarus, the brother of Martha and Mary.", "ref": "John 11:39-44" },
+ { "q": "On what animal did Jesus ride into Jerusalem?", "a": "A young donkey.", "ref": "John 12:14" },
+ { "q": "Who baptized Jesus, and in which river?", "a": "John the Baptist, in the Jordan River.", "ref": "Matthew 3:13" },
+ { "q": "On which day of the week did Jesus rise from the dead?", "a": "The first day of the week, Sunday.", "ref": "Mark 16:2; Luke 24:1" },
+ { "q": "In John's Gospel, who first saw the risen Jesus at the tomb?", "a": "Mary Magdalene.", "ref": "John 20:14-16" },
+ { "q": "Who was blinded by a light on the road to Damascus and became an apostle?", "a": "Saul, also called Paul.", "ref": "Acts 9:3-8; 13:9" },
+ { "q": "What happened to the disciples on the day of Pentecost?", "a": "They were filled with the Holy Spirit and spoke in other languages.", "ref": "Acts 2:1-4" },
+ { "q": "Which disciple was a tax collector when Jesus called him?", "a": "Matthew.", "ref": "Matthew 9:9" },
+ { "q": "Can you name the nine fruits of the Spirit?", "a": "Love, joy, peace, patience, kindness, goodness, faithfulness, gentleness and self-control.", "ref": "Galatians 5:22-23" },
+ { "q": "In the Lord's Prayer, what do we ask God to give us \"this day\"?", "a": "Our daily bread.", "ref": "Matthew 6:11" },
+ { "q": "Who said: \"I am the way, the truth, and the life\"?", "a": "Jesus.", "ref": "John 14:6" },
+ { "q": "Which tribe of Israel served at the Tabernacle and received no land of its own?", "a": "The tribe of Levi. The Lord Himself was their inheritance.", "ref": "Deuteronomy 10:9" },
+ { "q": "How did God give Israel water when they were thirsty at Horeb?", "a": "Moses struck a rock and water came out of it.", "ref": "Exodus 17:6" },
+ { "q": "What happened in Israel every fiftieth year?", "a": "The Jubilee: liberty was proclaimed and families got their land back.", "ref": "Leviticus 25:10" },
+ { "q": "What did God tell farmers to leave at the edges of their fields, and for whom?", "a": "The edges of the harvest and the gleanings, for the poor and the foreigner.", "ref": "Leviticus 19:9-10" },
+ { "q": "Which five sisters asked Moses to let them inherit their father's land?", "a": "The daughters of Zelophehad: Mahlah, Noah, Hoglah, Milcah and Tirzah. God said they were right.", "ref": "Numbers 27:1-7" },
+ { "q": "God led Israel with a pillar of cloud by day. What led them at night?", "a": "A pillar of fire, to give them light.", "ref": "Exodus 13:21" },
+ { "q": "What happened when Moses stretched out his hand over the Red Sea?", "a": "The waters divided and Israel crossed on dry ground.", "ref": "Exodus 14:21-22" },
+ { "q": "Who was Moses' father-in-law, who advised him to share the work of judging the people?", "a": "Jethro.", "ref": "Exodus 18:1, 17-23" },
+ { "q": "How old was Moses when he died?", "a": "One hundred and twenty, and his eyes were still not weak.", "ref": "Deuteronomy 34:7" },
+ { "q": "What happened to Moses' face after he spoke with God on the mountain?", "a": "It shone, so much that the people were afraid to come near him.", "ref": "Exodus 34:29-30" },
+ { "q": "\"Hear, O Israel: The LORD our God, the LORD is one.\" What is this famous prayer called?", "a": "The Shema, from its first Hebrew word, \"Hear\".", "ref": "Deuteronomy 6:4" },
+ { "q": "Who held up Moses' tired hands during the battle against Amalek?", "a": "Aaron and Hur, one on each side, until sunset.", "ref": "Exodus 17:12" }
+]
+===== FILE: .github/workflows/discord-daily.yml =====
+name: Discord daily post
+
+# Every night after the last reel of the day goes out (23:00 UTC): the Bible question
+# of the day and the announcement of each game's reel in the Bible Games Project Discord
+# (tools/discord/daily.ts). Needs the repository secrets DISCORD_BOT_TOKEN and
+# UPLOAD_POST_BGP_API_KEY. Unrelated to the deploys.
+on:
+  schedule:
+    - cron: "30 23 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-daily
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Post
+        run: bun tools/discord/daily.ts
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          UPLOAD_POST_BGP_API_KEY: ${{ secrets.UPLOAD_POST_BGP_API_KEY }}
