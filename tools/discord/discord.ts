@@ -22,8 +22,8 @@ export async function api(method: string, path: string, body?: unknown): Promise
   for (let i = 0; ; i++) {
     const r = await fetch(`https://discord.com/api/v10${path}`, {
       method,
-      headers: { Authorization: `Bot ${TOKEN}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { Authorization: `Bot ${TOKEN}`, ...(body && !(body instanceof FormData) ? { "Content-Type": "application/json" } : {}) },
+      body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
     });
     if (r.status === 429 && i < 5) {
       const b = await r.json().catch(() => ({}));
