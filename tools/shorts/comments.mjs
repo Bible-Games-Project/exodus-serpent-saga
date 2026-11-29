@@ -53,8 +53,12 @@ const OUR_NAMES = ["biblequiz.truechrist", "biblefun", USER.toLowerCase()];
 async function get(path, params) {
   const u = new URL(`${API}/${path}`);
   for (const [k, v] of Object.entries(params)) if (v != null) u.searchParams.set(k, String(v));
-  const r = await fetch(u, { headers: H });
-  return { status: r.status, body: await r.json().catch(() => ({})) };
+  // The API allows only a few requests a minute: wait and retry when it says 429.
+  for (let i = 0; ; i++) {
+    const r = await fetch(u, { headers: H });
+    if (r.status === 429 && i < 5) { await new Promise((ok) => setTimeout(ok, 15000 * (i + 1))); continue; }
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  }
 }
 
 async function list() {
