@@ -126,7 +126,7 @@ async function post(ch: Ch, content: string, pin = true) {
 }
 
 const gameLine = (g: (typeof GAMES)[number]) =>
-  `${g.emoji} **${g.name}**: ${g.links.length ? g.links.map(([where, url]) => `[${where}](<${url}>)`).join(" · ") : g.where}`;
+  `${g.emoji} **${g.name}**: ${g.links.length ? g.links.map(([where, url]) => (url ? `[${where}](<${url}>)` : where)).join(" · ") : g.where}`;
 const out = GAMES.filter((g) => !g.wishlist), soon = GAMES.filter((g) => g.wishlist);
 const gamesText = `**Play now**
 ${out.map(gameLine).join("\n")}
