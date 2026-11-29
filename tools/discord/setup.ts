@@ -1,10 +1,10 @@
 // Sets up the Bible Games Project Discord server through the bot (token in
 // DISCORD_BOT_TOKEN, never written anywhere). Safe to run again: it only creates
 // what is missing (channels by name) and only posts a pinned text in a channel
-// that has none from the bot yet.
+// that has none from the bot yet (or updates the bot's text when it changed).
 //
 //   bun tools/discord/setup.ts
-import { api, GUILD, STEAM } from "./discord";
+import { api, GUILD, GAMES, STEAM } from "./discord";
 
 const TEXT = 0, VOICE = 2, CATEGORY = 4, NEWS = 5, FORUM = 15;
 const SEND = 1n << 11n, VIEW = 1n << 10n, REACT = 1n << 6n, THREAD_SEND = 1n << 38n;
@@ -37,21 +37,21 @@ await api("PATCH", `/guilds/${GUILD}`, {
   verification_level: 1, explicit_content_filter: 2, default_message_notifications: 1,
   features: ["COMMUNITY"], rules_channel_id: rules.id, public_updates_channel_id: team.id,
   preferred_locale: "en-US",
-  description: "Games about the stories of the Bible. News, demos, Bible questions and a kind place to talk about them.",
+  description: "Games about the stories of the Bible. News, Bible questions and a kind place to talk about them.",
 });
 console.log("community on");
 
 // 2. Channels.
 const welcome = await ensure("welcome", TEXT, { parent_id: start.id, position: 0, topic: "Start here: who we are and what to do first.", permission_overwrites: readOnly(everyone) });
 let news: Ch;
-try { news = await ensure("announcements", NEWS, { parent_id: start.id, position: 2, topic: "New games, demos, updates and videos.", permission_overwrites: readOnly(everyone) }); }
-catch { news = await ensure("announcements", TEXT, { parent_id: start.id, position: 2, topic: "New games, demos, updates and videos.", permission_overwrites: readOnly(everyone) }); }
+try { news = await ensure("announcements", NEWS, { parent_id: start.id, position: 2, topic: "New games, updates and videos.", permission_overwrites: readOnly(everyone) }); }
+catch { news = await ensure("announcements", TEXT, { parent_id: start.id, position: 2, topic: "New games, updates and videos.", permission_overwrites: readOnly(everyone) }); }
 
 const games = await ensure("🎮 GAMES", CATEGORY, { position: 1 });
-const exodus = await ensure("exodus-survivors", TEXT, { parent_id: games.id, position: 0, topic: `Exodus Survivors: lead Israel out of Egypt in a pixel-art survival game. Wishlist: ${STEAM}` });
-const demos = await ensure("play-the-demos", TEXT, { parent_id: games.id, position: 1, topic: "Where to play our demos and test builds.", permission_overwrites: readOnly(everyone) });
+await ensure("games-chat", TEXT, { parent_id: games.id, position: 0, topic: "Talk about any of our games: tips, favourite moments, questions." }, ["exodus-survivors"]);
+const ourGames = await ensure("our-games", TEXT, { parent_id: games.id, position: 1, topic: "All our games and where to get them.", permission_overwrites: readOnly(everyone) }, ["play-the-demos"]);
 let feedback: Ch;
-const feedbackTopic = "Played a demo? Tell us what you liked, what was hard and what broke. One post per idea or bug.";
+const feedbackTopic = "Played one of our games? Tell us what you liked, what was hard and what broke. One post per idea or bug.";
 try {
   feedback = await ensure("feedback", FORUM, {
     parent_id: games.id, position: 2, topic: feedbackTopic,
@@ -68,7 +68,8 @@ const prayer = await ensure("prayer-requests", TEXT, { parent_id: bible.id, posi
 const community = await ensure("💬 COMMUNITY", CATEGORY, { position: 3 });
 const general = await ensure("general", TEXT, { parent_id: community.id, position: 0, topic: "Say hi and chat about anything (family-friendly)." });
 const intro = await ensure("introduce-yourself", TEXT, { parent_id: community.id, position: 1, topic: "Who are you, where are you from, and what's your favourite Bible story?" });
-const es = await ensure("español", TEXT, { parent_id: community.id, position: 2, topic: "Para hablar en español de los juegos y de la Biblia." });
+// The server is English only (owner's choice).
+for (const c of channels.filter((c) => c.name === "español")) await api("DELETE", `/channels/${c.id}`);
 const voiceCat = await ensure("🔊 VOICE", CATEGORY, { position: 4 }, ["Canales de voz"]);
 await ensure("Hangout", VOICE, { parent_id: voiceCat.id }, ["General"]);
 
@@ -80,7 +81,7 @@ await api("PATCH", `/guilds/${GUILD}/welcome-screen`, {
   description: "Games about the stories of the Bible, and a kind place to talk about them.",
   welcome_channels: [
     { channel_id: welcome.id, description: "Start here", emoji_name: "👋" },
-    { channel_id: demos.id, description: "Play our demos", emoji_name: "🎮" },
+    { channel_id: ourGames.id, description: "Our games", emoji_name: "🎮" },
     { channel_id: question.id, description: "Today's Bible question", emoji_name: "📖" },
     { channel_id: intro.id, description: "Say hello", emoji_name: "🙋" },
   ],
@@ -113,44 +114,56 @@ await role("Tester", 0x4fc3f7, true);
 // 6. The texts, pinned (only where the bot has not posted yet).
 const me: { id: string } = await api("GET", "/users/@me");
 async function post(ch: Ch, content: string, pin = true) {
-  const last: { author: { id: string } }[] = await api("GET", `/channels/${ch.id}/messages?limit=50`);
-  if (last.some((m) => m.author.id === me.id)) return;
+  const last: { id: string; content: string; author: { id: string } }[] = await api("GET", `/channels/${ch.id}/messages?limit=50`);
+  const mine = last.filter((m) => m.author.id === me.id).at(-1); // the oldest one
+  if (mine) {
+    if (mine.content !== content) { await api("PATCH", `/channels/${ch.id}/messages/${mine.id}`, { content }); console.log("updated in", ch.name); }
+    return;
+  }
   const m: { id: string } = await api("POST", `/channels/${ch.id}/messages`, { content, allowed_mentions: { parse: [] } });
   if (pin) await api("PUT", `/channels/${ch.id}/pins/${m.id}`);
   console.log("posted in", ch.name);
 }
 
+const gameLine = (g: (typeof GAMES)[number]) =>
+  `${g.emoji} **${g.name}**: ${g.links.length ? g.links.map(([where, url]) => `[${where}](<${url}>)`).join(" · ") : g.where}`;
+const out = GAMES.filter((g) => !g.wishlist), soon = GAMES.filter((g) => g.wishlist);
+const gamesText = `**Play now**
+${out.map(gameLine).join("\n")}
+
+**Coming soon: add them to your Steam wishlist**
+${soon.map(gameLine).join("\n")}`;
+
 await post(welcome, `# Welcome to Bible Games Project! 👋
 We make video games about the stories of the Bible, so more people can discover them in a fun way.
 
-**Our games**
-🏜️ **Exodus Survivors**: lead Israel out of Egypt in a pixel-art survival game. Wishlist it on Steam: ${STEAM}
+${gamesText}
 
 **Start here**
 1. Read the <#${rules.id}>.
 2. Say hello in <#${intro.id}>.
-3. Play a demo from <#${demos.id}> and tell us what you think in <#${feedback.id}>.
+3. Play one of our games and tell us what you think in <#${feedback.id}>.
 4. Answer today's question in <#${question.id}>.
 
-News and new demos go to <#${news.id}>. Hablamos español en <#${es.id}>.`);
+News about our games goes to <#${news.id}>.`);
 
 await post(rules, `# Rules
 1. **Be kind.** Disagreeing is fine; insults, harassment and hate are not.
 2. **Keep it family-friendly.** No sexual, violent or shocking content.
 3. **No spam, scams or ads.** Ask the team before sharing your own projects.
 4. **Talk about faith with grace.** People of every background are welcome here. Share, ask and listen; nobody needs to win an argument.
-5. **Use the right channel**, and English in most of them (Spanish in <#${es.id}>).
+5. **Use the right channel**, and please write in English so everyone can join in.
 6. **Follow Discord's Terms of Service and Community Guidelines.**
 
 The team may remove messages or members that break these rules. Thank you for making this a good place! 🙏`);
 
-await post(demos, `# Play our demos 🎮
-New demos and test builds are posted here first. Want to try them before everyone else? Ask for the **Tester** role in <#${general.id}>.
+await post(ourGames, `# Our games 🎮
+${gamesText}
 
-After playing, tell us what you liked, what was hard and what broke in <#${feedback.id}>. Every message is read by the team.`);
+Played one? Tell us what you liked, what was hard and what broke in <#${feedback.id}>. Every message is read by the team. Demos and test builds will be posted here too: ask for the **Tester** role in <#${general.id}> to try them first.`);
 
 await post(news, `# Hello, world! 📣
-The Bible Games Project community is open. Here you'll find news about our games, new demos to try and the videos we publish every day.
+The Bible Games Project community is open. Here you'll find news about our games, new releases and the videos we publish every day.
 
 Wishlist **Exodus Survivors** on Steam: ${STEAM}`, false);
 
