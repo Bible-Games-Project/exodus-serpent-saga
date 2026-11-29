@@ -13,7 +13,6 @@ import path from "node:path";
 import { api, GAMES, GUILD } from "./discord";
 
 const DRY = process.argv.includes("--dry");
-const ROOT = path.join(import.meta.dir, "..", "..");
 const QUESTIONS_START = Date.UTC(2026, 10, 28); // day 0; the first question was posted by hand on Nov 29
 const QTITLE = "# 📖 Question of the day";
 const questions: { q: string; a: string; ref: string }[] = JSON.parse(fs.readFileSync(path.join(import.meta.dir, "questions.json"), "utf8"));
