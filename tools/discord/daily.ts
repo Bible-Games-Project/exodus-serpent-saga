@@ -1,16 +1,16 @@
 // The daily Discord post, run by .github/workflows/discord-daily.yml at 23:30 UTC
-// (just after the day's reel goes out at 23:00 UTC):
+// (after the last game's reel goes out at 23:00 UTC):
 // - answers yesterday's Bible question in its thread and posts today's
 //   (tools/discord/questions.json, one a day from QUESTIONS_START, then it loops);
-// - announces in #announcements the reels of the last two days that are not
-//   announced yet (scripts/reels/schedule.json), with the cover and the links of
-//   the published posts (Upload-Post history, UPLOAD_POST_BGP_API_KEY).
+// - announces in #announcements the reel each game's channel published in the
+//   last day and that is not announced yet (Upload-Post history of every game's
+//   profile in GAMES, UPLOAD_POST_BGP_API_KEY).
 // Running it twice the same day does nothing new.
 //
 //   bun tools/discord/daily.ts [--dry]
 import fs from "node:fs";
 import path from "node:path";
-import { api, GUILD, STEAM } from "./discord";
+import { api, GAMES, GUILD } from "./discord";
 
 const DRY = process.argv.includes("--dry");
 const ROOT = path.join(import.meta.dir, "..", "..");
@@ -60,35 +60,31 @@ async function send(ch: string, content: string, file?: string): Promise<Msg | n
   }
 }
 
-// 2. The reels that went out in the last two days.
+// 2. Each game's reel of the last day (every brand on Upload-Post posts one a day):
+// one message per reel, with the YouTube link (Discord shows the video) and the others.
 {
   const ch = channel("announcements");
-  const sched: { posts: { date: string; id: string }[] } = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts", "reels", "schedule.json"), "utf8"));
-  const due = sched.posts.filter((p) => Date.parse(p.date) <= Date.now() && Date.parse(p.date) > Date.now() - 2 * 86400e3);
   const done = (await mine(ch)).map((m) => m.content).join("\n");
   type H = { platform: string; success: boolean; post_url?: string; upload_timestamp: string; post_title?: string };
-  let history: H[] = [];
   const key = process.env.UPLOAD_POST_BGP_API_KEY;
-  if (key) {
-    const r = await fetch("https://api.upload-post.com/api/uploadposts/history?profile_username=Brand_2_BibleFun&limit=50", { headers: { Authorization: `Apikey ${key}` } });
-    history = ((await r.json().catch(() => ({}))) as { history?: H[] }).history ?? [];
-  }
-  for (const p of due) {
-    const ep = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts", "reels", "episodes", `${p.id}.json`), "utf8"));
-    const title = ep.post.title.replace(/\s*#shorts/i, "");
-    if (done.includes(title)) continue;
-    // The posts of this reel: published between its time and a few hours later (one reel a day).
-    const t = Date.parse(p.date);
-    const near = history.filter((h) => h.success && h.post_url && Date.parse(h.upload_timestamp) > t - 3600e3 && Date.parse(h.upload_timestamp) < t + 6 * 3600e3);
-    const url = (pl: string) => near.find((h) => h.platform === pl)?.post_url;
-    const links = [["YouTube", url("youtube")], ["TikTok", url("tiktok")], ["Instagram", url("instagram")], ["Facebook", url("facebook")]].filter(([, u]) => u);
-    if (key && !links.length) { console.log("not published yet:", p.id); continue; }
-    const cover = path.join(ROOT, "public", "reels", "covers", `${p.id}.jpg`);
-    await send(ch, `# 🎬 ${title}
-${ep.post.summary}
-
-📖 ${ep.post.source}
-${links.length ? `▶️ Watch it: ${links.map(([n, u]) => `[${n}](<${u}>)`).join(" · ")}\n` : ""}🏜️ Wishlist **Exodus Survivors** on Steam: <${STEAM}>`, fs.existsSync(cover) ? cover : undefined);
-    console.log("announced", p.id);
+  if (!key) console.log("no UPLOAD_POST_BGP_API_KEY: no reel announcements");
+  for (const g of key ? GAMES.filter((x) => x.profile) : []) {
+    const r = await fetch(`https://api.upload-post.com/api/uploadposts/history?profile_username=${g.profile}&limit=20`, { headers: { Authorization: `Apikey ${key}` } });
+    const history = (((await r.json().catch(() => ({}))) as { history?: H[] }).history ?? []).filter((h) => h.success && h.post_url);
+    const yt = history.filter((h) => h.platform === "youtube" && Date.parse(h.upload_timestamp) > Date.now() - 26 * 3600e3);
+    for (const v of yt) {
+      if (done.includes(v.post_url!)) continue;
+      // The same reel on the other networks: uploaded within minutes of the YouTube one.
+      const t = Date.parse(v.upload_timestamp);
+      const other = (pl: string) => history.find((h) => h.platform === pl && Math.abs(Date.parse(h.upload_timestamp) - t) < 20 * 60e3)?.post_url;
+      const links = [["TikTok", other("tiktok")], ["Instagram", other("instagram")], ["Facebook", other("facebook")]].filter(([, u]) => u);
+      const title = (v.post_title ?? "").split("\n")[0].replace(/\s*(\|\s*)?(#\w+\s*)+$/u, "").replace(/\s*\|\s*$/, "").trim();
+      const steam = g.links.find(([n, u]) => n === "Steam" && u)?.[1];
+      await send(ch, `# 🎬 ${title}
+${g.emoji} New video from **${g.name}**
+▶️ ${v.post_url}
+${links.length ? `Also on ${links.map(([n, u]) => `[${n}](<${u}>)`).join(" · ")}\n` : ""}${steam ? `🎮 Wishlist **${g.name}** on Steam: <${steam}>` : `🎮 **${g.name}** is coming soon to Steam!`}`);
+      console.log("announced", g.name, title);
+    }
   }
 }

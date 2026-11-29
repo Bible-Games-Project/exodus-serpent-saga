@@ -6,13 +6,14 @@ export const STEAM = "https://store.steampowered.com/app/4102420/Exodus_Survivor
 
 // Our games, as shown in #welcome and #our-games. `links`: [store, url]; without
 // links `where` is shown instead; a store with an empty url is shown as plain text. `wishlist`: not out yet, on Steam's wishlist.
-export const GAMES: { name: string; emoji: string; where: string; links: [string, string][]; wishlist?: boolean }[] = [
+// `profile`: its Upload-Post brand, which posts one reel a day (announced by daily.ts).
+export const GAMES: { name: string; emoji: string; where: string; links: [string, string][]; wishlist?: boolean; profile?: string }[] = [
   { name: "Didactic Jesus Game", emoji: "✝️", where: "Steam, Google Play and the App Store", links: [["Steam", "https://store.steampowered.com/app/2138140/Didactic_Jesus_Game/"], ["Google Play", ""], ["App Store", ""]] },
   { name: "The Lost Sheep", emoji: "🐑", where: "Steam, Google Play and the App Store", links: [["Steam", "https://store.steampowered.com/app/2298350/The_Lost_Sheep/"], ["Google Play", ""], ["App Store", ""]] },
   { name: "Bible Unlocked", emoji: "📖", where: "Google Play and the App Store", links: [] },
-  { name: "True Christ", emoji: "👑", where: "Steam", links: [["Steam", "https://store.steampowered.com/app/4244150/True_Christ/"]], wishlist: true },
-  { name: "Eden to Heaven", emoji: "🌿", where: "Steam page coming very soon", links: [], wishlist: true },
-  { name: "Exodus Survivors", emoji: "🏜️", where: "Steam", links: [["Steam", STEAM]], wishlist: true },
+  { name: "True Christ", emoji: "👑", where: "Steam", links: [["Steam", "https://store.steampowered.com/app/4244150/True_Christ/"]], wishlist: true, profile: "Brand_3_PolygonBible" },
+  { name: "Eden to Heaven", emoji: "🌿", where: "Steam page coming very soon", links: [], wishlist: true, profile: "Brand_1_RPG" },
+  { name: "Exodus Survivors", emoji: "🏜️", where: "Steam", links: [["Steam", STEAM]], wishlist: true, profile: "Brand_2_BibleFun" },
 ];
 
 const TOKEN = process.env.DISCORD_BOT_TOKEN;
