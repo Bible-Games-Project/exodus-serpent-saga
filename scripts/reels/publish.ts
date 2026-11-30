@@ -45,7 +45,7 @@ function withCover(): string {
   if (full(out) && fs.statSync(out).mtimeMs > Math.max(fs.statSync(video).mtimeMs, fs.statSync(cover).mtimeMs)) return out;
   const tmp = out.replace(/\.mp4$/, ".part.mp4");
   const r = spawnSync(FFMPEG, ["-nostdin", "-y", "-v", "error", "-loop", "1", "-framerate", "30", "-t", "0.0667", "-i", cover, "-i", video,
-    "-filter_complex", "[0:v]scale=1080:1920,setsar=1,format=yuv420p,fps=30[c];[1:v]fps=30,format=yuv420p[v];[c][v]concat=n=2:v=1:a=0[vo];[1:a]adelay=67|67[ao]",
+    "-filter_complex", "[0:v]scale=1080:1920,setsar=1,format=yuv420p,fps=30[c];[1:v]fps=30,setsar=1,format=yuv420p[v];[c][v]concat=n=2:v=1:a=0[vo];[1:a]adelay=67|67[ao]",
     "-map", "[vo]", "-map", "[ao]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp], { stdio: ["ignore", "inherit", "inherit"] });
   if (r.status !== 0 || !full(tmp)) throw new Error("ffmpeg could not put the cover in front of the video");
   fs.renameSync(tmp, out);

@@ -59,11 +59,6 @@
    "job": "52f440496a1b409a8414424238638f5b"
   },
   {
-   "date": "2026-11-29T23:00:00Z",
-   "id": "25-broken-tablets",
-   "job": "226480aab0e34029ad16867f11a0d20b"
-  },
-  {
    "date": "2026-11-30T23:00:00Z",
    "id": "18-jubilee",
    "job": "a473c9d3ee6c497988d6a8eaaf5104ee"
@@ -76,7 +71,7 @@
   {
    "date": "2026-12-02T23:00:00Z",
    "id": "13-raised-hands",
-   "job": "3460b71f411945fc83f7924c3cec9c95"
+   "job": "9e07e45c911c45089fd799b865c6deee"
   },
   {
    "date": "2026-12-03T23:00:00Z",
@@ -86,12 +81,12 @@
   {
    "date": "2026-12-04T23:00:00Z",
    "id": "10-blessing",
-   "job": "00ed9cd06d9f4c1cb4e9a749738fcf34"
+   "job": "2beb1f81bbce4712a16dc33b81622579"
   },
   {
    "date": "2026-12-05T23:00:00Z",
    "id": "28-roof-railing",
-   "job": "cb09c7de4db24ed7a3ac2764dfe3d7d7"
+   "job": "86f3dfc2a29347519036e5cab271d654"
   },
   {
    "date": "2026-12-06T23:00:00Z",
@@ -121,12 +116,12 @@
   {
    "date": "2026-12-11T23:00:00Z",
    "id": "31-enemy-ox",
-   "job": "e2135d6c34634612aa427a3cc9369cbc"
+   "job": "36b1dfa64960423aa445ea25c3bee94e"
   },
   {
    "date": "2026-12-12T23:00:00Z",
    "id": "16-burning-bush",
-   "job": "9a3793141d244e609085a5e0e743ecb6"
+   "job": "490ca8b2d50f4f669c6dab34a3777715"
   },
   {
    "date": "2026-12-13T23:00:00Z",
@@ -146,17 +141,22 @@
   {
    "date": "2026-12-16T23:00:00Z",
    "id": "19-bezalel",
-   "job": "6edb275cdb9d4c2c8683486f253e4eac"
+   "job": "a72f0cf9c83042e3bee96e5de3477d35"
   },
   {
    "date": "2026-12-17T23:00:00Z",
    "id": "34-moses-last-words",
-   "job": "ecf66fb473f841b98b9fd51217ccf4f0"
+   "job": "d417576af8334f86b5ed3f5b04a21628"
   },
   {
    "date": "2026-12-18T23:00:00Z",
    "id": "17-moses-grave",
    "job": "61c4be837d1d4674952e174367977e50"
+  },
+  {
+   "date": "2026-12-19T23:00:00Z",
+   "id": "25-broken-tablets",
+   "job": "9405b9316c5e4d9eaf8f9c46564b5458"
   }
  ]
 }
