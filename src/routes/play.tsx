@@ -44,7 +44,6 @@ function IconButton({
 }
 
 function PlayPage() {
-  const [paused, setPaused] = useState(false);
   const [fadeIn, setFadeIn] = useState(true);
   const [gameOver, setGameOver] = useState<null | { level: number; survivalSeconds: number; kills: number }>(null);
   const [name, setName] = useState("");
@@ -92,8 +91,7 @@ function PlayPage() {
       <div className="relative flex-1">
         {portrait && <RotateDeviceOverlay />}
         <GameCanvas
-          paused={paused || homeOpen || settingsOpen || portrait}
-          onTogglePause={() => setPaused((p) => !p)}
+          paused={homeOpen || settingsOpen || portrait}
           onGameOver={(info) => setGameOver(info)}
         />
 

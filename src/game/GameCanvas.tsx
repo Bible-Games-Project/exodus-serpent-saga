@@ -161,7 +161,8 @@ type Props = {
   testConfig?: import("./types").TestMapConfig | null;
   onGameOver: (info: { level: number; survivalSeconds: number; kills: number }) => void;
   paused: boolean;
-  onTogglePause: () => void;
+  /** Lets the player pause with Escape / P. Only Test Map passes it: the real game has no pause (maintainer decision, 2026-11-30). */
+  onTogglePause?: () => void;
 };
 
 export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Props) {
@@ -194,7 +195,7 @@ export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Pr
     const keys = new Set<string>();
     const onKeyDown = (e: KeyboardEvent) => {
       keys.add(e.key.toLowerCase());
-      if (e.key === "Escape" || e.key.toLowerCase() === "p") onTogglePause();
+      if (onTogglePause && (e.key === "Escape" || e.key.toLowerCase() === "p")) onTogglePause();
     };
     const onKeyUp = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
     window.addEventListener("keydown", onKeyDown);
@@ -344,7 +345,7 @@ export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Pr
               onPick={(c) => { applyUpgrade(s, c); setUiTick((v) => v + 1); }}
             />
           )}
-          {paused && !pending && !s.gameOver && (
+          {paused && onTogglePause && !pending && !s.gameOver && (
             <div className="absolute inset-0 flex items-center justify-center bg-[rgba(30,18,8,0.72)]">
               <div
                 className="pixel-panel bg-[#FEEFBE] p-7 text-center"

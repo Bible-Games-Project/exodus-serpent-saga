@@ -342,6 +342,8 @@
 
 /* Shop columns fill the viewport; individual lists scroll below fixed headers. */
 .shop-screen { padding-bottom: 24px; }
+/* The tavern picture is lighter on the eye than the cover: less blur and dimming so it reads. */
+.shop-bg { filter: blur(1px) brightness(0.68); }
 .shop-screen > header { flex-shrink: 0; }
 .shop-layout { min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); }
 .shop-list-panel, .shop-detail { height: 100%; }

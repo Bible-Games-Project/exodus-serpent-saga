@@ -1,0 +1,126 @@
+{
+  "source": "ElevenLabs",
+  "license": "Generated for this game with the ElevenLabs sound-effects API",
+  "sounds": [
+    {
+      "file": "attack-01.mp3",
+      "name": "Attack 1: Punchy arcade hit",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-02.mp3",
+      "name": "Attack 2: Retro 8-bit hit",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-03.mp3",
+      "name": "Attack 3: Heavy blunt smack",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-04.mp3",
+      "name": "Attack 4: Crisp snap hit",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-05.mp3",
+      "name": "Attack 5: Whoosh + crunch",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-06.mp3",
+      "name": "Attack 6: Cartoon bonk",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-07.mp3",
+      "name": "Attack 7: Muffled punch",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-08.mp3",
+      "name": "Attack 8: Whip crack strike",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-09.mp3",
+      "name": "Attack 9: RPG critical hit",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-10.mp3",
+      "name": "Attack 10: Low bass thump",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-11.mp3",
+      "name": "Attack 11: Stick swing + clack",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-12.mp3",
+      "name": "Attack 12: Double tap hit",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-13.mp3",
+      "name": "Attack 13: Punching bag thump",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-14.mp3",
+      "name": "Attack 14: Holy strike",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-15.mp3",
+      "name": "Attack 15: Stone thud",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-16.mp3",
+      "name": "Attack 16: JRPG battle hit",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-17.mp3",
+      "name": "Attack 17: Gritty impact",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-18.mp3",
+      "name": "Attack 18: Air punch + tap",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-19.mp3",
+      "name": "Attack 19: Overhead smash",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "attack-20.mp3",
+      "name": "Attack 20: Classic beat-em-up",
+      "group": "Weapons (attack options)",
+      "action": "weapon.staff.hit"
+    }
+  ]
+}
