@@ -1,0 +1,94 @@
+{
+  "source": "Kenney (Impact Sounds)",
+  "license": "CC0 1.0 (public domain), see License.txt; A and B are blends of two Kenney sounds",
+  "sounds": [
+    {
+      "file": "blend-wood-punch-1.mp3",
+      "name": "Staff hit A: wood knock + punch",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "blend-wood-thump-2.mp3",
+      "name": "Staff hit B: wood knock + deep thump",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactWood_light_000.mp3",
+      "name": "Staff hit C: light wood",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactWood_medium_002.mp3",
+      "name": "Staff hit D: medium wood",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactWood_heavy_001.mp3",
+      "name": "Staff hit E: heavy wood",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactPlank_medium_000.mp3",
+      "name": "Staff hit F: wooden plank",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactPunch_medium_001.mp3",
+      "name": "Staff hit G: punch",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactPunch_heavy_000.mp3",
+      "name": "Staff hit H: heavy punch",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactSoft_medium_000.mp3",
+      "name": "Staff hit I: soft short",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactSoft_heavy_002.mp3",
+      "name": "Staff hit J: soft heavy",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    },
+    {
+      "file": "impactGeneric_light_001.mp3",
+      "name": "Staff hit K: light tap",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.staff.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets/impact-sounds"
+    }
+  ]
+}

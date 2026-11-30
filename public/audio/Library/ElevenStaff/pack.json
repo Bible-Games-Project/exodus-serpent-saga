@@ -4,19 +4,19 @@
   "sounds": [
     {
       "file": "staff-hit-1.mp3",
-      "name": "Staff hit: wooden thwack",
+      "name": "Staff hit L: wooden thwack",
       "group": "Weapons (ElevenLabs)",
       "action": "weapon.staff.hit"
     },
     {
       "file": "staff-hit-2.mp3",
-      "name": "Staff hit: deep wooden knock",
+      "name": "Staff hit M: deep wooden knock (rejected 2026-11-30)",
       "group": "Weapons (ElevenLabs)",
       "action": "weapon.staff.hit"
     },
     {
       "file": "staff-hit-3.mp3",
-      "name": "Staff hit: light bonk",
+      "name": "Staff hit N: light bonk",
       "group": "Weapons (ElevenLabs)",
       "action": "weapon.staff.hit"
     }

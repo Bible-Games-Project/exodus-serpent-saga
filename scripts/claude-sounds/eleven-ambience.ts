@@ -7,6 +7,9 @@
 //
 // Ambience loops go to public/audio/Ambience (played by audioManager.ts per
 // screen); the staff hits to the ElevenStaff library pack (Sound testing).
+// After generating, the loops were made seamless with ffmpeg (last 2 s crossfaded
+// into the start, loudnorm -24 LUFS) and the sea was mixed down to mono: in
+// stereo the surf moved from ear to ear and made the maintainer dizzy.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
