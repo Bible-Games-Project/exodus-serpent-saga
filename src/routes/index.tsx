@@ -4,6 +4,7 @@ import { hasDevAccess } from "@/lib/devAccess";
 import { GameSettingsDialog } from "@/components/GameSettingsDialog";
 import { PixelIcon, GEAR_ART } from "@/components/PixelIcon";
 import cover from "@/assets/Fondo_Pantalla_Main_Menu.png";
+import { HomeWaves } from "@/components/HomeWaves";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -88,6 +89,7 @@ function MainMenu() {
   return (
     <main className="cover-screen fixed inset-0 overflow-hidden">
       <img src={cover} alt="Exodus Survivors — Moses parts the sea" width={1920} height={1080} className="cover-bg" />
+      <HomeWaves src={cover} />
       <nav aria-label="Main menu" className="cover-menu">
         <div className="cover-play"><PixelLink to="/shop" variant="primary">Play</PixelLink></div>
         <div className="cover-row">

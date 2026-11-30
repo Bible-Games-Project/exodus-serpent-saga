@@ -233,40 +233,149 @@ export async function previewSound(path: string, id?: string): Promise<boolean> 
   return true;
 }
 
-// ---------- music ----------
-// One looping track through the music bus (Settings → Music volume).
-/** The game's song, looped everywhere (menus and runs). */
-export const MAIN_THEME_URL = libraryUrl("audio/Music/rising-three.mp3");
-let musicSrc: { el: HTMLAudioElement; node: MediaElementAudioSourceNode } | null = null;
+// ---------- music and ambience ----------
+// Each screen has its own background sound, through the music bus (Settings →
+// Music volume):
+// - home (and the other menu pages): a sea ambience loop;
+// - shop: a tavern ambience loop;
+// - in game: the playlist, every song in src/assets/music (drop a new mp3
+//   there to add it), shuffled again each time a run starts and looped.
+// Browsers block sound until the first tap / click / key press, so nothing
+// plays before that.
+export type MusicScene = "home" | "shop" | "play" | "none";
 
-export function playMusic(url: string | null) {
-  const c = context();
-  if (musicSrc) {
-    musicSrc.el.pause();
-    musicSrc.node.disconnect();
-    musicSrc = null;
-  }
-  if (!c || !musicBus || !url) return;
-  const el = new Audio(url);
-  el.loop = true;
-  const node = c.createMediaElementSource(el);
-  node.connect(musicBus);
-  musicSrc = { el, node };
-  void el.play().catch(() => {});
+let SONGS: string[] = [];
+try {
+  // Vite replaces this call with the list of files when it builds the game (it doesn't exist in unit tests).
+  SONGS = Object.values(import.meta.glob("/src/assets/music/*.mp3", { eager: true, query: "?url", import: "default" }) as Record<string, string>);
+} catch { /* no bundler: no songs */ }
+const AMBIENCE: Partial<Record<MusicScene, { url: string; gain: number }>> = {
+  home: { url: libraryUrl("audio/Ambience/sea.mp3"), gain: 0.7 },
+  shop: { url: libraryUrl("audio/Ambience/tavern.mp3"), gain: 0.7 },
+};
+const FADE = 0.8;
+
+type Playing = { gain: GainNode; stop: () => void };
+let playing: Playing | null = null;
+let activeScene: MusicScene | null = null;
+let wantedScene: MusicScene = "none";
+let unlocked = false;
+
+function fadeOut(p: Playing | null) {
+  if (!p || !ac) return;
+  const t = ac.currentTime;
+  p.gain.gain.cancelScheduledValues(t);
+  p.gain.gain.setValueAtTime(p.gain.gain.value, t);
+  p.gain.gain.linearRampToValueAtTime(0, t + FADE);
+  setTimeout(p.stop, FADE * 1000 + 50);
 }
 
-/**
- * Starts the main theme on the first tap / click / key press (browsers block
- * sound before that) and keeps it looping for the whole session.
- */
+function fadedGain(c: AudioContext, to: number): GainNode {
+  const g = c.createGain();
+  g.gain.setValueAtTime(0, c.currentTime);
+  g.gain.linearRampToValueAtTime(to, c.currentTime + FADE);
+  g.connect(musicBus!);
+  return g;
+}
+
+function shuffled<T>(list: T[]): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// One audio element for every song: iOS only lets an element play without a
+// tap once it was started by one, so it is unlocked on the first tap and reused.
+let songEl: HTMLAudioElement | null = null;
+let songNode: MediaElementAudioSourceNode | null = null;
+let songOwner = 0;
+function songElement(c: AudioContext) {
+  if (!songEl) {
+    songEl = new Audio();
+    songEl.preload = "auto";
+    songNode = c.createMediaElementSource(songEl); // not connected: silent until a playlist uses it
+  }
+  return songEl;
+}
+
+function startPlaylist(c: AudioContext): Playing | null {
+  if (!SONGS.length) return null;
+  const order = shuffled(SONGS);
+  const gain = fadedGain(c, 1);
+  const el = songElement(c);
+  const me = ++songOwner;
+  songNode!.disconnect();
+  songNode!.connect(gain);
+  let i = 0;
+  let errors = 0;
+  const play = () => {
+    if (songOwner !== me) return;
+    el.src = order[i];
+    void el.play().catch(() => {});
+  };
+  // Next song when this one ends (or can't load); back to the first after the last.
+  el.onended = () => { errors = 0; i = (i + 1) % order.length; play(); };
+  el.onerror = () => { if (++errors < order.length) { i = (i + 1) % order.length; play(); } };
+  play();
+  return { gain, stop: () => { if (songOwner === me) { el.pause(); songNode!.disconnect(); } gain.disconnect(); } };
+}
+
+function startAmbience(c: AudioContext, a: { url: string; gain: number }): Playing {
+  const gain = fadedGain(c, a.gain);
+  let src: AudioBufferSourceNode | null = null;
+  let stopped = false;
+  void loadBuffer(a.url).then((buf) => {
+    if (!buf || stopped) return;
+    src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(gain);
+    src.start();
+  });
+  return { gain, stop: () => { stopped = true; try { src?.stop(); } catch { /* not started */ } gain.disconnect(); } };
+}
+
+function applyScene() {
+  if (!unlocked || wantedScene === activeScene) return;
+  const c = context();
+  if (!c || !musicBus) return;
+  fadeOut(playing);
+  playing = null;
+  activeScene = wantedScene;
+  const amb = AMBIENCE[wantedScene];
+  if (wantedScene === "play") playing = startPlaylist(c);
+  else if (amb) playing = startAmbience(c, amb);
+}
+
+/** Which background sound to play: called by the root route on every page change. */
+export function setMusicScene(scene: MusicScene) {
+  wantedScene = scene;
+  applyScene();
+}
+
+/** The scene of a page path. */
+export function sceneForPath(pathname: string): MusicScene {
+  const p = pathname.replace(/\/+$/, "").split("/").pop() ?? "";
+  if (p === "play" || p === "test-map") return "play";
+  if (p === "shop") return "shop";
+  return "home";
+}
+
 let musicInstalled = false;
+/** Unlocks the background sound on the first tap / click / key press. */
 export function installBackgroundMusic() {
   if (musicInstalled || typeof window === "undefined") return;
   musicInstalled = true;
   const start = () => {
     window.removeEventListener("pointerdown", start, true);
     window.removeEventListener("keydown", start, true);
-    if (!musicSrc) playMusic(MAIN_THEME_URL);
+    unlocked = true;
+    const c = context();
+    if (c) { const el = songElement(c); el.src = SONGS[0] ?? ""; void el.play().then(() => { if (activeScene !== "play") el.pause(); }).catch(() => {}); }
+    applyScene();
   };
   window.addEventListener("pointerdown", start, true);
   window.addEventListener("keydown", start, true);

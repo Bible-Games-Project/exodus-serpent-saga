@@ -154,6 +154,8 @@ export const DEFAULT_SOUNDS: Record<string, string> = {
  * 2026-11-26 (later): opening the level-up popup and hovering its cards are
  * silent; every weapon impact on an enemy plays a soft hit
  * (scripts/claude-sounds/impact.ts), once per swing.
+ * 2026-11-30: the staff hit plays a wooden knock instead of the soft hit
+ * (scripts/claude-sounds/eleven-ambience.ts; two more takes in Sound testing).
  */
 function PICKS(): Record<string, string> {
   const FX = "audio/Library/ClaudeFx/";
@@ -174,7 +176,7 @@ function PICKS(): Record<string, string> {
     "bonus.star": `${FX}bonus-pickup-1.mp3`,
     "bonus.lightning": `${FX}bonus-pickup-1.mp3`,
     "bonus.shield": `${FX}bonus-pickup-1.mp3`,
-    "weapon.staff.hit": `${FX}soft-hit-1.mp3`,
+    "weapon.staff.hit": "audio/Library/ElevenStaff/staff-hit-2.mp3",
     "weapon.spear.hit": `${FX}soft-hit-1.mp3`,
     "weapon.sword.hit": `${FX}soft-hit-1.mp3`,
     "weapon.dagger.hit": `${FX}soft-hit-1.mp3`,
@@ -195,6 +197,7 @@ export // One-time resets: browser picks of these actions are dropped once so th
 const RESETS: Array<[string, string[]]> = [
   ["2026-11-26", ["event.blessing", "event.plague.unlock", "event.plague.evolve", "bonus.heart", "bonus.magnet", "bonus.star", "bonus.lightning", "bonus.shield"]],
   ["2026-11-26b", ["event.levelup", "ui.card", "weapon.staff.hit", "weapon.spear.hit", "weapon.sword.hit", "weapon.dagger.hit", "weapon.harpoon.hit", "weapon.boomerang.hit", "weapon.ring.hit", "weapon.projectile.hit"]],
+  ["2026-11-30", ["weapon.staff.hit"]],
 ];
 const RESET_KEY = "exodus-survivors:sound-resets";
 export const CHOICES_EVENT = "exodus-survivors:sound-choices-changed";

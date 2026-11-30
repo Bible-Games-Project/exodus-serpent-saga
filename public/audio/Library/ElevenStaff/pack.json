@@ -1,0 +1,24 @@
+{
+  "source": "ElevenLabs",
+  "license": "Generated for this game with the ElevenLabs sound-effects API",
+  "sounds": [
+    {
+      "file": "staff-hit-1.mp3",
+      "name": "Staff hit: wooden thwack",
+      "group": "Weapons (ElevenLabs)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "staff-hit-2.mp3",
+      "name": "Staff hit: deep wooden knock",
+      "group": "Weapons (ElevenLabs)",
+      "action": "weapon.staff.hit"
+    },
+    {
+      "file": "staff-hit-3.mp3",
+      "name": "Staff hit: light bonk",
+      "group": "Weapons (ElevenLabs)",
+      "action": "weapon.staff.hit"
+    }
+  ]
+}

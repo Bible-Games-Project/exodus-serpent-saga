@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -13,7 +14,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installUiSounds } from "../game/audio/uiSounds";
-import { installBackgroundMusic } from "../game/audio/audioManager";
+import { installBackgroundMusic, sceneForPath, setMusicScene } from "../game/audio/audioManager";
 
 function NotFoundComponent() {
   return (
@@ -135,6 +136,9 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => { installUiSounds(); installBackgroundMusic(); }, []);
+  // Sea on the menus, tavern in the shop, the playlist in game.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => { setMusicScene(sceneForPath(pathname)); }, [pathname]);
   return (
     <QueryClientProvider client={queryClient}>
       <Outlet />
