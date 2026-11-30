@@ -238,6 +238,31 @@ function local(): Record<string, string> {
   return cache;
 }
 
+/**
+ * Subtle variations of a library sound (scripts/claude-sounds/attack-variants.ts).
+ * Whenever an action plays a sound listed here, one of the original + its
+ * variations is chosen at random, never the same one twice in a row.
+ */
+export const SOUND_VARIANTS: Record<string, string[]> = {
+  "audio/Library/AttackOptions/attack-04.mp3": [1, 2, 3, 4].map((n) => `audio/Library/AttackOptions/attack-04-v${n}.mp3`),
+};
+
+/** Every file a sound path may play: itself plus its variations. */
+export function soundVariants(path: string): string[] {
+  return [path, ...(SOUND_VARIANTS[path] ?? [])];
+}
+
+const lastVariant = new Map<string, string>();
+/** One of the path's variations at random, avoiding an immediate repeat. */
+export function pickVariant(path: string, rand: () => number = Math.random): string {
+  const all = soundVariants(path);
+  if (all.length < 2) return path;
+  const pool = all.filter((p) => p !== lastVariant.get(path));
+  const pick = pool[Math.floor(rand() * pool.length) % pool.length];
+  lastVariant.set(path, pick);
+  return pick;
+}
+
 /** Sound path an action plays ("" or null = silent). */
 export function assignedSound(id: string): string | null {
   const l = local();

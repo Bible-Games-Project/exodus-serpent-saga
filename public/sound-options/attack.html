@@ -21,6 +21,8 @@
 <h1>Moses' attack sound — options</h1>
 <p>Tap a button to hear it. Each one is played twice, the way it sounds when Moses hits two enemies in a row. Tell the Build chat the number you like.</p>
 <div class="grid" id="list"></div>
+<h2>In the game: Attack 4 and its four subtle variations (a random one on every hit)</h2>
+<div class="grid" id="vars"></div>
 <h2>For comparison</h2>
 <div class="grid" id="ref"></div>
 <script>
@@ -53,6 +55,9 @@
   fetch("/audio/Library/AttackOptions/pack.json").then((r) => r.json()).then((pack) => {
     pack.sounds.forEach((s, i) => add(document.getElementById("list"), String(i + 1), s.name.replace(/^Attack \d+: /, ""), "/audio/Library/AttackOptions/" + s.file));
   });
+  const V = "/audio/Library/AttackOptions/attack-04";
+  add(document.getElementById("vars"), "4", "Original", V + ".mp3");
+  [1, 2, 3, 4].forEach((n) => add(document.getElementById("vars"), "4." + n, "Variation " + n, V + "-v" + n + ".mp3"));
   add(document.getElementById("ref"), "F", "Previous: wooden plank (Kenney)", "/audio/Library/Kenney/impactPlank_medium_000.mp3");
 </script>
 </body>

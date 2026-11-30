@@ -12,7 +12,7 @@
 //   run starts so the first hit never waits on a download.
 import { SETTINGS_EVENT, loadSettings, type Settings } from "@/hooks/useSettings";
 import { SOUND_ACTIONS, SOUND_BY_ID, libraryUrl, type SoundEvent } from "./soundCatalog";
-import { assignedSound } from "./soundChoices";
+import { assignedSound, pickVariant, soundVariants } from "./soundChoices";
 
 const MAX_VOICES = 24;
 
@@ -113,7 +113,7 @@ export function preloadChosenSounds() {
   if (!context()) return;
   for (const ev of SOUND_ACTIONS) {
     const path = assignedSound(ev.id);
-    if (path) void loadBuffer(libraryUrl(path));
+    if (path) for (const p of soundVariants(path)) void loadBuffer(libraryUrl(p));
   }
 }
 
@@ -154,12 +154,19 @@ export function sfx(id: string, opts: SfxOptions = {}) {
   const now = c.currentTime;
   const key = ev.group ?? ev.id;
   if (now - (lastPlayed.get(key) ?? -1e9) < ev.cooldown) return;
-  const url = libraryUrl(path);
-  const buf = buffers.get(url);
+  // Sounds with variations play one of them at random; if that one is not
+  // loaded yet, the original stands in.
+  const url = libraryUrl(pickVariant(path));
+  let buf = buffers.get(url);
   if (!buf) {
-    // Not loaded yet: start loading, skip this one play.
     if (buf === undefined) void loadBuffer(url);
-    return;
+    const original = libraryUrl(path);
+    buf = buffers.get(original);
+    if (!buf) {
+      // Not loaded yet: start loading, skip this one play.
+      if (buf === undefined) void loadBuffer(original);
+      return;
+    }
   }
   // Per-event / per-group cap.
   const same = voices.filter((v) => v.key === key);
