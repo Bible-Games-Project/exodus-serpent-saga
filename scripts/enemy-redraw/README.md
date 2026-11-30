@@ -32,3 +32,9 @@ brightness -0.03). The pastel originals are kept as `*-legacy-pastel.png`.
 - `split-horse-legs.mjs` — cuts each horse leg (spear knight, chariot) at the
   knee / hock and the fetlock for `src/game/horseGait.ts`.
 - `fix-chariot-wheel.mjs` — one-off clean-up of the chariot wheel and body.
+
+## Saturation trim (2026-11-30)
+
+`desat.mjs in out k` scales saturation around luma by `k` (alpha untouched).
+The shield soldier was a little too saturated after the 1.3 grade: k 0.85; the
+previous layers are kept as `shield-green-*-legacy-saturated.png`.

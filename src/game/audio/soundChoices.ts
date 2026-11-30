@@ -157,7 +157,8 @@ export const DEFAULT_SOUNDS: Record<string, string> = {
  * 2026-11-30: the staff hit plays a wooden knock instead of the soft hit
  * (scripts/claude-sounds/eleven-ambience.ts; two more takes in Sound testing).
  * The maintainer disliked it the same day: now option A of the Kenney pack
- * (wood knock + punch); options A-N are in Sound testing.
+ * (wood knock + punch); options A-N are in Sound testing. Later that day the
+ * maintainer chose option F (Kenney wooden plank).
  */
 function PICKS(): Record<string, string> {
   const FX = "audio/Library/ClaudeFx/";
@@ -178,7 +179,7 @@ function PICKS(): Record<string, string> {
     "bonus.star": `${FX}bonus-pickup-1.mp3`,
     "bonus.lightning": `${FX}bonus-pickup-1.mp3`,
     "bonus.shield": `${FX}bonus-pickup-1.mp3`,
-    "weapon.staff.hit": "audio/Library/Kenney/blend-wood-punch-1.mp3",
+    "weapon.staff.hit": "audio/Library/Kenney/impactPlank_medium_000.mp3",
     "weapon.spear.hit": `${FX}soft-hit-1.mp3`,
     "weapon.sword.hit": `${FX}soft-hit-1.mp3`,
     "weapon.dagger.hit": `${FX}soft-hit-1.mp3`,
@@ -201,6 +202,7 @@ const RESETS: Array<[string, string[]]> = [
   ["2026-11-26b", ["event.levelup", "ui.card", "weapon.staff.hit", "weapon.spear.hit", "weapon.sword.hit", "weapon.dagger.hit", "weapon.harpoon.hit", "weapon.boomerang.hit", "weapon.ring.hit", "weapon.projectile.hit"]],
   ["2026-11-30", ["weapon.staff.hit"]],
   ["2026-11-30b", ["weapon.staff.hit"]],
+  ["2026-11-30c", ["weapon.staff.hit"]],
 ];
 const RESET_KEY = "exodus-survivors:sound-resets";
 export const CHOICES_EVENT = "exodus-survivors:sound-choices-changed";

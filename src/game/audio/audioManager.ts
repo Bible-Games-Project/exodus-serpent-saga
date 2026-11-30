@@ -359,7 +359,9 @@ export function setMusicScene(scene: MusicScene) {
 /** The scene of a page path. */
 export function sceneForPath(pathname: string): MusicScene {
   const p = pathname.replace(/\/+$/, "").split("/").pop() ?? "";
-  if (p === "play" || p === "test-map") return "play";
+  if (p === "play") return "play";
+  // Test Map stays quiet so sounds can be tried without the game music.
+  if (p === "test-map") return "none";
   if (p === "shop") return "shop";
   return "home";
 }
