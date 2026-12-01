@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { installUiSounds } from "../game/audio/uiSounds";
 import { installBackgroundMusic, sceneForPath, setMusicScene } from "../game/audio/audioManager";
+import { installStaleBuildReload, isStaleBuildError, reloadForNewVersion } from "../lib/staleBuild";
 
 function NotFoundComponent() {
   return (
@@ -41,9 +42,12 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  // A screen of an older version failed to load after a new deploy: reload.
+  const stale = isStaleBuildError(error);
   useEffect(() => {
+    if (stale && reloadForNewVersion()) return;
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+  }, [error, stale]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-desert-gradient px-4">
@@ -135,7 +139,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-  useEffect(() => { installUiSounds(); installBackgroundMusic(); }, []);
+  useEffect(() => { installUiSounds(); installBackgroundMusic(); installStaleBuildReload(); }, []);
   // Sea on the menus, tavern in the shop, the playlist in game.
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   useEffect(() => { setMusicScene(sceneForPath(pathname)); }, [pathname]);

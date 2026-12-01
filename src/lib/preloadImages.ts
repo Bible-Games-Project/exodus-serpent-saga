@@ -30,10 +30,10 @@ export function preloadImages(urls: Iterable<string | undefined>) {
 
 /** Every picture of the shop (call from the Home screen). */
 export function preloadShopImages() {
-  void import("./shopImageUrls").then((m) => preloadImages(m.SHOP_IMAGE_URLS));
+  import("./shopImageUrls").then((m) => preloadImages(m.SHOP_IMAGE_URLS)).catch(() => undefined);
 }
 
 /** The game's sand and the blessing / plague icons (call from the Shop, and when a run starts). */
 export function preloadGameImages() {
-  void import("./gameImageUrls").then((m) => preloadImages(m.GAME_IMAGE_URLS));
+  import("./gameImageUrls").then((m) => preloadImages(m.GAME_IMAGE_URLS)).catch(() => undefined);
 }
