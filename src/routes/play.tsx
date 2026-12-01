@@ -90,7 +90,7 @@ function PlayPage() {
           onGameOver={(info) => setGameOver(info)}
         />
 
-        {/* Black until the sand and blessing icons are loaded, then a 1 s fade. */}
+        {/* Black until the sand and blessing icons are loaded, then a 0.5 s fade. */}
         <ScreenFadeIn images={GAME_IMAGE_URLS} />
 
         {/* Corner controls */}

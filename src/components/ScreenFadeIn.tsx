@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 /** Longest wait for the screen's images before the fade starts anyway (ms). */
 const MAX_WAIT = 2500;
-/** The fade itself (maintainer request, 2026-12-01: 1 second). */
-const FADE_MS = 1000;
+/** The fade itself (maintainer request, 2026-12-01: 1 s, then halved to 0.5 s). */
+const FADE_MS = 500;
 
 function imgReady(img: HTMLImageElement): Promise<unknown> {
   if (img.complete) return Promise.resolve();
@@ -28,7 +28,7 @@ function onScreen(img: HTMLImageElement) {
 
 /**
  * Black cover that hides a screen while its pictures load, then fades out over
- * one second. Put it as a direct child of the screen's root element: it waits
+ * half a second. Put it as a direct child of the screen's root element: it waits
  * for the visible <img> elements in there plus any extra `images` (pictures
  * drawn on a canvas), at most MAX_WAIT.
  */
