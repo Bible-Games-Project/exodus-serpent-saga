@@ -1,4 +1,5 @@
 import { drawOffscreenIndicators } from "./offscreenIndicators";
+import { preloadGameImages } from "@/lib/preloadImages";
 import { BONUS_ART, STAFF_ART, SWORD_ART } from "./uiIcons";
 import { BONUS_ICON, ICON_V2, PASSIVE_ICON, PLAGUE_ICON, iconImage } from "./iconArt";
 import { PlagueBar } from "./PlagueBar";
@@ -58,7 +59,7 @@ import { BONUSES, type BonusKind } from "./bonuses";
 import { passiveRank } from "./passives";
 import { drawShepherdStaff } from "./staff";
 import type { Entity, GameState, NpcId, PlagueId, UpgradeChoice } from "./types";
-import desertTileAsset from "@/assets/tile-desert.png";
+import desertTileAsset from "@/assets/tile-desert.webp";
 
 const DESERT_TILE_URL = desertTileAsset;
 
@@ -169,6 +170,8 @@ export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Pr
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<GameState>(null!);
   const appliedEquipmentRef = useRef("");
+  // Blessing icons are ready before the first level-up popup (also when the run did not start from the Shop).
+  useEffect(() => preloadGameImages(), []);
   const [uiTick, setUiTick] = useState(0);
   const pausedOnce = useRef(false);
   useEffect(() => {

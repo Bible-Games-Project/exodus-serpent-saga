@@ -1,34 +1,34 @@
 // Glossy painted icons (v2) for bonuses and the run HUD. The older pixel-art
 // grids (BONUS_ART, MEDAL/CLOCK/SKULL_ART) are kept in the code as a fallback.
-import lightning from "@/assets/icon-v2-lightning.png";
-import heart from "@/assets/icon-v2-heart.png";
-import star from "@/assets/icon-v2-star.png";
-import magnet from "@/assets/icon-v2-magnet.png";
-import shield from "@/assets/icon-v2-shield.png";
-import level from "@/assets/icon-v2-level.png";
-import clock from "@/assets/icon-v2-clock.png";
-import skull from "@/assets/icon-v2-skull.png";
-import staff from "@/assets/icon-v2-staff.png";
-import champions from "@/assets/icon-v2-champions.png";
-import championFace from "@/assets/icon-v2-champion-face.png";
-import serpent from "@/assets/icon-v2-serpent.png";
-import sword from "@/assets/icon-v2-sword.png";
+import lightning from "@/assets/icon-v2-lightning.webp";
+import heart from "@/assets/icon-v2-heart.webp";
+import star from "@/assets/icon-v2-star.webp";
+import magnet from "@/assets/icon-v2-magnet.webp";
+import shield from "@/assets/icon-v2-shield.webp";
+import level from "@/assets/icon-v2-level.webp";
+import clock from "@/assets/icon-v2-clock.webp";
+import skull from "@/assets/icon-v2-skull.webp";
+import staff from "@/assets/icon-v2-staff.webp";
+import champions from "@/assets/icon-v2-champions.webp";
+import championFace from "@/assets/icon-v2-champion-face.webp";
+import serpent from "@/assets/icon-v2-serpent.webp";
+import sword from "@/assets/icon-v2-sword.webp";
 // Attack icons for the level-up cards, generated to match the serpent, staff,
 // star, heart, sword and lightning icons (soft, muted, no outline).
-import leprosyIcon from "@/assets/icon-v2-leprosy.png";
-import bloodIcon from "@/assets/icon-v2-blood.png";
-import frogsIcon from "@/assets/icon-v2-frogs.png";
-import gnatsIcon from "@/assets/icon-v2-gnats.png";
-import fliesIcon from "@/assets/icon-v2-flies.png";
-import livestockIcon from "@/assets/icon-v2-livestock.png";
-import boilsIcon from "@/assets/icon-v2-boils.png";
-import hailIcon from "@/assets/icon-v2-hail.png";
-import locustsIcon from "@/assets/icon-v2-locusts.png";
-import darknessIcon from "@/assets/icon-v2-darkness.png";
-import firstbornIcon from "@/assets/icon-v2-firstborn.png";
-import redseaIcon from "@/assets/icon-v2-redsea.png";
-import cloudpillarIcon from "@/assets/icon-v2-cloudpillar.png";
-import firepillarIcon from "@/assets/icon-v2-firepillar.png";
+import leprosyIcon from "@/assets/icon-v2-leprosy.webp";
+import bloodIcon from "@/assets/icon-v2-blood.webp";
+import frogsIcon from "@/assets/icon-v2-frogs.webp";
+import gnatsIcon from "@/assets/icon-v2-gnats.webp";
+import fliesIcon from "@/assets/icon-v2-flies.webp";
+import livestockIcon from "@/assets/icon-v2-livestock.webp";
+import boilsIcon from "@/assets/icon-v2-boils.webp";
+import hailIcon from "@/assets/icon-v2-hail.webp";
+import locustsIcon from "@/assets/icon-v2-locusts.webp";
+import darknessIcon from "@/assets/icon-v2-darkness.webp";
+import firstbornIcon from "@/assets/icon-v2-firstborn.webp";
+import redseaIcon from "@/assets/icon-v2-redsea.webp";
+import cloudpillarIcon from "@/assets/icon-v2-cloudpillar.webp";
+import firepillarIcon from "@/assets/icon-v2-firepillar.webp";
 import type { BonusKind } from "./bonuses";
 
 export const ICON_V2 = { lightning, heart, star, magnet, shield, level, clock, skull, staff, champions, championFace, serpent, sword } as const;

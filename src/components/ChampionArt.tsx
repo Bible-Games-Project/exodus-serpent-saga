@@ -1,15 +1,16 @@
 // Shop champion artwork. One aligned chest-up portrait per champion (shared
 // 1024x1024 composition: same head height and bottom-to-head spacing); the
 // sidebar face is a fixed crop of that same image, so no weapons appear.
-import moses from "@/assets/shop-portrait-v3-moses.png";
+import moses from "@/assets/shop-portrait-v3-moses.webp";
 
-const PORTRAITS = import.meta.glob<string>("@/assets/shop-portrait-v3-*.png", { eager: true, query: "?url", import: "default" });
+const PORTRAITS = import.meta.glob<string>("@/assets/shop-portrait-v3-*.webp", { eager: true, query: "?url", import: "default" });
 const BY_ID: Record<string, string> = {};
 for (const [path, mod] of Object.entries(PORTRAITS)) {
-  const m = path.match(/shop-portrait-v3-([a-z]+)\.png$/);
+  const m = path.match(/shop-portrait-v3-([a-z]+)\.webp$/);
   if (m) BY_ID[m[1]] = mod;
 }
 export const MOSES_PORTRAIT = moses;
+export const PORTRAIT_URLS = Object.values(PORTRAITS);
 
 // Face crop inside the 1024 composition: x 352–672, y 190–510.
 const FACE = { x: 352 / 1024, y: 190 / 1024, w: 320 / 1024 };

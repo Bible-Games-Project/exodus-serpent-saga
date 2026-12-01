@@ -1,5 +1,6 @@
 // Shop screen: header, equipment categories, item detail and champion panels.
 import { useEffect, useRef, useState } from "react";
+import { preloadGameImages } from "@/lib/preloadImages";
 import { Link } from "@tanstack/react-router";
 import { PixelIcon } from "./PixelIcon";
 import { Button } from "./ui/button";
@@ -9,7 +10,7 @@ import { EvolutionSquares } from "./EvolutionSquares";
 import { attackSpeedBars, championBars, equipmentStats, utilityBars } from "@/game/shopStats";
 import { equipmentArtUrl, HELMET_EXPERIMENT } from "@/game/equipmentArt";
 // The shop's own tavern picture, supplied by the maintainer (2026-11-30).
-import shopBackground from "@/assets/shop-background.jpg";
+import shopBackground from "@/assets/shop-background.webp";
 import { ChampionArt, MOSES_PORTRAIT } from "./ChampionArt";
 import {
   COIN_ART,
@@ -33,6 +34,8 @@ export function ShopScreen() {
   const [category, setCategory] = useState<ShopCategory>(() => loadShop().ui?.category ?? "weapon");
   const [selectedItem, setSelectedItem] = useState<string | null>(() => loadShop().ui?.itemId ?? null);
   const [selectedChampion, setSelectedChampion] = useState<string | null>(null);
+  // The game comes next: fetch its sand and blessing icons in the background.
+  useEffect(() => preloadGameImages(), []);
   const [evoSel, setEvoSel] = useState<Record<string, number>>({});
   const [notice, setNotice] = useState<Notice>(null);
   const busy = useRef(false);

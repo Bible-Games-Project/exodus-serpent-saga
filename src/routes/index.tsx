@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { preloadShopImages } from "@/lib/preloadImages";
 import { hasDevAccess } from "@/lib/devAccess";
 import { GameSettingsDialog } from "@/components/GameSettingsDialog";
 import { PixelIcon, GEAR_ART } from "@/components/PixelIcon";
@@ -56,6 +57,8 @@ function MainMenu() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devAccess, setDevAccess] = useState(false);
   useEffect(() => setDevAccess(hasDevAccess()), []);
+  // The shop comes next: fetch its pictures while the player looks at the menu.
+  useEffect(() => preloadShopImages(), []);
 
   // Keep the title screen at its intended composition and scale: block
   // ctrl+wheel zoom, pinch-zoom and Safari zoom gestures while mounted.
