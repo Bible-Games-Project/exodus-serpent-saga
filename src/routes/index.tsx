@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { preloadShopImages } from "@/lib/preloadImages";
+import { ScreenFadeIn } from "@/components/ScreenFadeIn";
 import { hasDevAccess } from "@/lib/devAccess";
 import { GameSettingsDialog } from "@/components/GameSettingsDialog";
 import { PixelIcon, GEAR_ART } from "@/components/PixelIcon";
@@ -93,6 +94,7 @@ function MainMenu() {
     <main className="cover-screen fixed inset-0 overflow-hidden">
       <img src={cover} alt="Exodus Survivors — Moses parts the sea" width={1920} height={1080} className="cover-bg" />
       <HomeWaves src={cover} />
+      <ScreenFadeIn />
       <nav aria-label="Main menu" className="cover-menu">
         <div className="cover-play"><PixelLink to="/shop" variant="primary">Play</PixelLink></div>
         <div className="cover-row">

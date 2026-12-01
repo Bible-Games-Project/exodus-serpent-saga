@@ -1,6 +1,7 @@
 // Shop screen: header, equipment categories, item detail and champion panels.
 import { useEffect, useRef, useState } from "react";
 import { preloadGameImages } from "@/lib/preloadImages";
+import { ScreenFadeIn } from "@/components/ScreenFadeIn";
 import { Link } from "@tanstack/react-router";
 import { PixelIcon } from "./PixelIcon";
 import { Button } from "./ui/button";
@@ -92,6 +93,7 @@ export function ShopScreen() {
   return (
     <main ref={useNoZoom()} className="sub-screen shop-screen flex flex-col px-4 py-4">
       <img src={shopBackground} alt="" aria-hidden className="sub-bg shop-bg" />
+      <ScreenFadeIn />
       <div className="shop-veil" aria-hidden />
       {/* Header */}
       <header className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
