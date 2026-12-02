@@ -26,7 +26,7 @@ import { drawAgileSoldierArt, ensureAgileArt, AGILE_ART } from "./agileSoldierAr
 import { drawCobraArt, ensureCobraArt, COBRA_ART } from "./cobraArt";
 
 import { drawBatArt, ensureBatArt, BAT_ART } from "./batArt";
-import { drawWolfArt, ensureWolfArt, WOLF_ART } from "./wolfArt";
+import { drawWolfArt, ensureWolfArt, WOLF_ART, WOLF_STRIDE_PX } from "./wolfArt";
 import { drawLionArt, ensureLionArt, LION_ART } from "./lionArt";
 import { drawSpearKnightArt, ensureSpearKnightArt, SPEAR_KNIGHT_ART } from "./spearKnightArt";
 import { drawMageArt, ensureMageArt, MAGE_ART, mageStaffTip, drawMageStaffLight, drawMageLightBall, drawMageAura, MAGE_LIGHT } from "./mageArt";
@@ -2323,8 +2323,10 @@ function drawWolf(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY: 
   drawWolfArt(ctx, {
     x, groundY,
     flip: e.facing === -1 ? -1 : 1,
-    walkPhase: e.animT * (awake ? 7 : 1),
-    running: awake && leap == null,
+    // Running: one gallop stride per WOLF_STRIDE_PX of ground covered.
+    walkPhase: awake ? (((e.data?.travel as number | undefined) ?? 0) / WOLF_STRIDE_PX) * Math.PI * 2 : e.animT,
+    // Stands (no frozen mid-stride legs) once it stops beside its target.
+    running: awake && leap == null && !!e.data?.running,
     leap,
   });
   if (e.hp < e.maxHp || isAllyFoe(e)) {
@@ -2537,9 +2539,8 @@ function drawSpearKnight(ctx: CanvasRenderingContext2D, e: Entity, camX: number,
   drawSpearKnightArt(ctx, {
     x, groundY,
     flip: e.facing === -1 ? -1 : 1,
-    // Slowed 8 -> 5 (walk) and 13 -> 8 (charge), 2026-12-02: the maintainer
-    // found the legs too busy.
-    walkPhase: e.animT * (charging ? 8 : 5),
+    // Driven by the ground covered (enemies.ts), so the hooves never slide.
+    walkPhase: (e.data?.gaitPhase as number | undefined) ?? 0,
     moving: true,
     charging,
   });

@@ -27,7 +27,7 @@ import foreC from "@/assets/chariot-v4-leg-fore-c.png";
 import foreFarA from "@/assets/chariot-v5-leg-fore-far-a.png";
 import foreFarB from "@/assets/chariot-v4-leg-fore-far-b.png";
 import foreFarC from "@/assets/chariot-v4-leg-fore-far-c.png";
-import { drawHorseLeg, HORSE_GALLOP, RUN_OFFSETS, type HorseLegRig } from "./horseGait";
+import { drawHorseLeg, gaitRadPerPx, HORSE_GALLOP, RUN_OFFSETS, type HorseLegRig } from "./horseGait";
 
 export const CHARIOT_ART = {
   W: 1536,
@@ -65,7 +65,7 @@ const LEG_SCALE = 0.62;
  * used to run ~2.5x faster than the rig moved). One stride covers the
  * hoof's ground travel (2 x stride) divided by the stance fraction.
  */
-export const CHARIOT_PHASE_PER_PX = (Math.PI * 2 * HORSE_GALLOP.duty) / (2 * HORSE_GALLOP.stride * LEG_SCALE * CHARIOT_ART.PX);
+export const CHARIOT_PHASE_PER_PX = gaitRadPerPx(HORSE_GALLOP, LEG_SCALE, CHARIOT_ART.PX);
 /** The shadowed far fore leg stands a little ahead of the near one. */
 const FAR_FORE_DX = 26;
 

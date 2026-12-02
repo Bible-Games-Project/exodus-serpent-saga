@@ -192,6 +192,38 @@ function ConfigScreen({ onStart }: { onStart: (cfg: TestMapConfig) => void }) {
           </div>
         </section>
 
+        {/* Ramses — right under the enemies so it is easy to find */}
+        <section className="pixel-panel mb-5 bg-[#f6e2ad] p-5">
+          <div className="mb-3 flex items-center gap-3">
+            {enemySpriteUrl("ramses") && (
+              <img
+                src={enemySpriteUrl("ramses")}
+                alt=""
+                aria-hidden
+                className="h-14 w-auto"
+                style={{ imageRendering: "pixelated" }}
+              />
+            )}
+            <h2 className="font-display flex-1 text-sm uppercase tracking-[0.16em] text-[#4a2c10]">Ramses</h2>
+            <Chip active={cfg.ramses} onClick={() => setCfg((c) => ({ ...c, ramses: !c.ramses }))}>
+              {cfg.ramses ? "On" : "Off"}
+            </Chip>
+          </div>
+          {cfg.ramses && (
+            <div className="flex flex-wrap gap-2">
+              {RAMSES_LEVELS.map((r) => (
+                <Chip
+                  key={r.level}
+                  active={cfg.ramsesLevel === r.level}
+                  onClick={() => setCfg((c) => ({ ...c, ramsesLevel: r.level }))}
+                >
+                  {r.label}
+                </Chip>
+              ))}
+            </div>
+          )}
+        </section>
+
         {/* Champions — listed from the ally registry */}
         <section className="pixel-panel mb-5 bg-[#f6e2ad] p-5">
           <h2 className="font-display mb-3 text-sm uppercase tracking-[0.16em] text-[#4a2c10]">Champions</h2>
@@ -222,38 +254,6 @@ function ConfigScreen({ onStart }: { onStart: (cfg: TestMapConfig) => void }) {
               );
             })}
           </div>
-        </section>
-
-        {/* Ramses */}
-        <section className="pixel-panel mb-6 bg-[#f6e2ad] p-5">
-          <div className="mb-3 flex items-center gap-3">
-            {enemySpriteUrl("ramses") && (
-              <img
-                src={enemySpriteUrl("ramses")}
-                alt=""
-                aria-hidden
-                className="h-14 w-auto"
-                style={{ imageRendering: "pixelated" }}
-              />
-            )}
-            <h2 className="font-display flex-1 text-sm uppercase tracking-[0.16em] text-[#4a2c10]">Ramses</h2>
-            <Chip active={cfg.ramses} onClick={() => setCfg((c) => ({ ...c, ramses: !c.ramses }))}>
-              {cfg.ramses ? "On" : "Off"}
-            </Chip>
-          </div>
-          {cfg.ramses && (
-            <div className="flex flex-wrap gap-2">
-              {RAMSES_LEVELS.map((r) => (
-                <Chip
-                  key={r.level}
-                  active={cfg.ramsesLevel === r.level}
-                  onClick={() => setCfg((c) => ({ ...c, ramsesLevel: r.level }))}
-                >
-                  {r.label}
-                </Chip>
-              ))}
-            </div>
-          )}
         </section>
 
         <div className="mx-auto mb-6 max-w-xs space-y-3">

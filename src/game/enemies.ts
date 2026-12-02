@@ -5,6 +5,11 @@ import type { Entity, GameState, Vec2 } from "./types";
 import { snd } from "./audio/gameSound";
 import { ARCHER_SHOOT_DUR } from "./archerArt";
 import { SPEAR_THROW_DUR } from "./spearSoldierArt";
+import { SPEAR_KNIGHT_ART } from "./spearKnightArt";
+import { gaitRadPerPx, KNIGHT_GALLOP, KNIGHT_WALK } from "./horseGait";
+
+const KNIGHT_WALK_RAD_PER_PX = gaitRadPerPx(KNIGHT_WALK, 1, SPEAR_KNIGHT_ART.PX);
+const KNIGHT_RUN_RAD_PER_PX = gaitRadPerPx(KNIGHT_GALLOP, 1, SPEAR_KNIGHT_ART.PX);
 import { MAGE_CAST_DUR } from "./mageArt";
 
 
@@ -166,7 +171,9 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     kind: "spearknight", category: "human",
     // Mounted lancer: never trades blows, he gallops clean through Moses and
     // keeps going. All of his damage comes from the pass-through lance hit.
-    radius: 34, baseHp: 66, hpPerMinute: 34, speed: 150, contactDmg: 0, xp: 12,
+    // Walking speed 150 -> 65 (2026-12-02, maintainer: walk slower); the
+    // charge keeps its 440.
+    radius: 34, baseHp: 66, hpPerMinute: 34, speed: 65, contactDmg: 0, xp: 12,
     minMinute: 0, weight: 3, behavior: "cavalry",
     chargeCooldown: 2.2, chargeSpeed: 440, chargeDuration: 1.5,
   },
@@ -350,6 +357,8 @@ export function enemyTick(
   const move = (vx: number, vy: number) => {
     e.pos.x += vx * leprosyMul * dt;
     e.pos.y += vy * leprosyMul * dt;
+    // Distance walked: horses drive their leg cycle from it (hooves match the ground).
+    if (e.data) e.data.travel = ((e.data.travel as number) ?? 0) + Math.hypot(vx, vy) * leprosyMul * dt;
     if (!def.ignoresObstacles) helpers.resolveObstacles(e.pos, e.radius);
   };
 
@@ -422,7 +431,9 @@ export function enemyTick(
       // Plant the paws for the whole leap animation.
       const leaping = dw.leapAt != null;
       const standoff = e.radius + 26;
-      if (!leaping && d > standoff) move(nx * spd, ny * spd);
+      if (!leaping && d > standoff) { move(nx * spd, ny * spd); dw.ranAt = state.now; }
+      // Drawn standing (not frozen mid-stride) once it stops beside the target.
+      dw.running = state.now - ((dw.ranAt as number) ?? -1) < 0.2 ? 1 : 0;
     }
   } else if (def.behavior === "skirmish") {
     // Agile soldier: every displacement is a short jump. Each takeoff chooses
@@ -674,6 +685,7 @@ export function enemyTick(
     const chargingUntil = (dk.chargingUntil as number) ?? 0;
     const windupUntil = (dk.chargeWindupUntil as number) ?? 0;
     const chargeSpd = (def.chargeSpeed ?? 440) * helpers.baseSlow * freezeMul;
+    const travelBefore = (dk.travel as number) ?? 0;
 
     if (state.now < windupUntil) {
       // Short rear-up before the lance drops — he still trots forward.
@@ -714,6 +726,9 @@ export function enemyTick(
         move((mvx / m) * spd, (mvy / m) * spd);
       }
     }
+    // Leg cycle follows the ground covered, at the walk's or the gallop's rate.
+    const moved = ((dk.travel as number) ?? 0) - travelBefore;
+    dk.gaitPhase = ((dk.gaitPhase as number) ?? e.id) + moved * (dk.charging ? KNIGHT_RUN_RAD_PER_PX : KNIGHT_WALK_RAD_PER_PX);
   } else if (def.behavior === "chariot") {
     // Archer chariot: the horses never halt. It sweeps around Moses on a wide
     // curving pass, drifting in and out, and looses arrows without slowing.
@@ -739,8 +754,6 @@ export function enemyTick(
     // The wheel spins about 1.8x faster than a true roll (on-screen radius 20)
     // so it reads as racing, not drifting.
     dch.wheelAngle = ((dch.wheelAngle as number) ?? 0) + (spd * dt) / 11;
-    // Distance rolled: drives the horses' gallop so the hooves match the ground.
-    dch.travel = ((dch.travel as number) ?? 0) + spd * dt;
 
     // Aim and fire while rolling — nothing here ever stops the movement.
     const cd = ((dch.atkCd as number) ?? 0) - dt;

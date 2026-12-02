@@ -42,6 +42,27 @@ export const HORSE_WALK: HorseGait = { duty: 0.64, stride: 46, liftFore: 62, lif
 /** Gallop: short ground contact, long stride, high tucked hooves. */
 export const HORSE_GALLOP: HorseGait = { duty: 0.4, stride: 80, liftFore: 105, liftHind: 70, hoofFold: 1.1 };
 
+/**
+ * Spear knight (2026-12-02, maintainer: walk slower with matching legs; the
+ * run should stretch the legs and look more real). Longer strides than the
+ * chariot's horses, a short ground contact in the gallop and a high tuck.
+ */
+export const KNIGHT_WALK: HorseGait = { duty: 0.64, stride: 100, liftFore: 70, liftHind: 48, hoofFold: 0.8 };
+export const KNIGHT_GALLOP: HorseGait = { duty: 0.26, stride: 150, liftFore: 125, liftHind: 90, hoofFold: 1.25 };
+/** Transverse gallop: hind far, hind near, fore far, fore near, then a short
+ * moment with all four hooves off the ground. Each pair lands well apart so
+ * the legs never move as one block. */
+export const KNIGHT_GALLOP_OFFSETS = { hindFar: 0, hindNear: 0.17, foreFar: 0.4, foreNear: 0.57 } as const;
+
+/**
+ * Stride phase (radians) per world px travelled, so a planted hoof slides back
+ * exactly as fast as the ground goes by: one stride covers the hoof's ground
+ * travel (2 x stride, scaled to screen px) divided by the stance fraction.
+ */
+export function gaitRadPerPx(g: HorseGait, legScale: number, px: number): number {
+  return (Math.PI * 2 * g.duty) / (2 * g.stride * legScale * px);
+}
+
 /** Standing: hooves at rest. */
 export const HORSE_STILL: HorseGait = { duty: 1, stride: 0, liftFore: 0, liftHind: 0, hoofFold: 0 };
 

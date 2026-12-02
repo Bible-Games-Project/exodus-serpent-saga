@@ -26,7 +26,7 @@ import f1c from "@/assets/knight-v4-leg-f1-c.png";
 import f2a from "@/assets/knight-v5-leg-f2-a.png";
 import f2b from "@/assets/knight-v4-leg-f2-b.png";
 import f2c from "@/assets/knight-v4-leg-f2-c.png";
-import { drawHorseLeg, HORSE_GALLOP, RUN_OFFSETS, HORSE_STILL, HORSE_WALK, WALK_OFFSETS, type HorseLegRig } from "./horseGait";
+import { drawHorseLeg, HORSE_STILL, KNIGHT_GALLOP, KNIGHT_GALLOP_OFFSETS, KNIGHT_WALK, WALK_OFFSETS, type HorseLegRig } from "./horseGait";
 
 export const SPEAR_KNIGHT_ART = {
   W: 1147,
@@ -85,16 +85,23 @@ export function drawSpearKnightArt(ctx: CanvasRenderingContext2D, pose: SpearKni
   const l = layers;
 
   const gallop = !!pose.charging;
-  const gait = !pose.moving ? HORSE_STILL : gallop ? HORSE_GALLOP : HORSE_WALK;
-  const off = gallop ? RUN_OFFSETS : WALK_OFFSETS;
+  const gait = !pose.moving ? HORSE_STILL : gallop ? KNIGHT_GALLOP : KNIGHT_WALK;
+  const off = gallop ? KNIGHT_GALLOP_OFFSETS : WALK_OFFSETS;
   const u = pose.moving ? pose.walkPhase / (Math.PI * 2) : 0;
   const offsets: Record<LegId, number> = { h1: off.hindFar, h2: off.hindNear, f1: off.foreFar, f2: off.foreNear };
-  // Body (sprite px, negative = up): the run rises in its two moments of
-  // suspension (u ≈ 0.45, 0.95) and sinks mid-stance; a walk dips gently twice a stride.
-  const bodyDY = !pose.moving ? 0
-    : gallop ? Math.round(-7 * Math.sin(Math.PI * 4 * (u - 0.325)))
-    : Math.round(3 * Math.sin(Math.PI * 4 * u));
-  const pitch = pose.moving && gallop ? Math.sin(Math.PI * 4 * (u - 0.2)) * 0.012 : 0;
+  let bodyDY = 0, pitch = 0;
+  if (pose.moving && gallop) {
+    // How hard each pair is loaded: 0 in the air, 1 at the middle of a stance.
+    const load = (o: number) => { const p = (u + o) - Math.floor(u + o); return p < gait.duty ? Math.sin((Math.PI * p) / gait.duty) : 0; };
+    const hind = Math.max(load(off.hindFar), load(off.hindNear));
+    const fore = Math.max(load(off.foreFar), load(off.foreNear));
+    // The body sinks onto loaded legs and floats up when all four are off the
+    // ground; the hind push lifts the forehand, the fore landing tips it down.
+    bodyDY = Math.round(10 * Math.max(hind, fore) - 6);
+    pitch = 0.05 * (fore - hind);
+  } else if (pose.moving) {
+    bodyDY = Math.round(3 * Math.sin(Math.PI * 4 * u));
+  }
 
   ctx.save();
   // Smooth sampling: the rotating legs would shimmer with nearest-neighbour.

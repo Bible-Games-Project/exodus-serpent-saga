@@ -154,9 +154,14 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     d.atkT = ((d.atkT as number) ?? 0) - dt;
     if ((d.atkT as number) <= 0) {
       if (atk === "windup") {
-        // Staff slams into the ground: damage is dealt only at this instant.
+        // The staff drives down (drawn over these 0.12 s); nothing hurts yet.
         d.atkPhase = "smash";
         d.atkT = 0.12;
+      } else if (atk === "smash") {
+        // Staff hits the ground: damage, cracks, sound and shake happen only
+        // now, not while it is still overhead (maintainer, 2026-12-02).
+        d.atkPhase = "recover";
+        d.atkT = 0.45;
         d.crackT = 0.55;
         d.crackSeed = 1 + Math.random() * 999;
         snd(state, "boss.smash", r.pos);
@@ -166,9 +171,6 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
           resolvePlayerDefeat(state);
         }
         state.screenShake = Math.max(state.screenShake ?? 0, 11);
-      } else if (atk === "smash") {
-        d.atkPhase = "recover";
-        d.atkT = 0.45;
       } else {
         d.atkPhase = "idle";
         d.atkCd = 1.8 + Math.random() * 0.9;
