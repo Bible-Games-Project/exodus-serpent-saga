@@ -187,8 +187,9 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     kind: "chariotarcher", category: "human",
     // Mounted archer: the rig never stops rolling, looses arrows on the move,
     // and the chariot itself runs Moses down on contact.
-    // Speed lowered 135 -> 95 so the rig reads as a heavy cart, not a dart.
-    radius: 60, baseHp: 80, hpPerMinute: 40, speed: 95, contactDmg: 30, xp: 14,
+    // Speed lowered 135 -> 95 so the rig reads as a heavy cart, not a dart,
+    // then 95 -> 70 (2026-12-02, maintainer: slower chariot).
+    radius: 60, baseHp: 80, hpPerMinute: 40, speed: 70, contactDmg: 30, xp: 14,
     minMinute: 0, weight: 3, behavior: "chariot",
     attack: {
       // Same arrow as the archer on foot (9 damage), fired while driving.
@@ -738,6 +739,8 @@ export function enemyTick(
     // The wheel spins about 1.8x faster than a true roll (on-screen radius 20)
     // so it reads as racing, not drifting.
     dch.wheelAngle = ((dch.wheelAngle as number) ?? 0) + (spd * dt) / 11;
+    // Distance rolled: drives the horses' gallop so the hooves match the ground.
+    dch.travel = ((dch.travel as number) ?? 0) + spd * dt;
 
     // Aim and fire while rolling — nothing here ever stops the movement.
     const cd = ((dch.atkCd as number) ?? 0) - dt;

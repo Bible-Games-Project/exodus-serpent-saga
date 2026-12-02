@@ -115,3 +115,4 @@ bgp-admin at `templates/agent-docs/`, so ask before adding it.
 - Reel comment replies (run from the console's Videos page): `bun tools/shorts/comments.mjs list` prints new comments as JSON; write the replies by hand, then `reply file.json` / `skip file.json` posts or skips them.
   Every handled comment id goes into `tools/shorts/comments-state.json` (commit it) so nobody is answered twice. YouTube comments are found by video id, not URL.
 - The Bible Games Project Discord (setup, bot, nightly Bible question and reel announcements) lives in its own repo, `Bible-Games-Project/bgp-community`, since 2026-11-29: change it there, not here.
+- Horse legs: the archer chariot's gallop is driven by the distance it rolls (`data.travel` × `CHARIOT_PHASE_PER_PX` in chariotArt.ts), so the hooves match the ground at any speed; the spear knight's legs still run on a fixed rate (`animT × 5` walk, `× 8` charge, in GameCanvas).

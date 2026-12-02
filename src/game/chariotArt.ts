@@ -59,6 +59,13 @@ const HIND_B: HorseLegRig = { kind: "hind", hip: { x: 929, y: 728 }, knee: [929,
 const FORE: HorseLegRig = { kind: "fore", hip: { x: 1282.5, y: 714 }, knee: [1282.5, 790], fetlock: [1276.5, 892], seg: [[1236, 664, 126, 126], [1247, 764, 65, 128], [1246, 872, 96, 122]] };
 /** Chariot legs are ~0.6x the knight's (in sprite px), so strides shrink too. */
 const LEG_SCALE = 0.62;
+/**
+ * Gallop phase (radians) per world px the chariot travels, so every planted
+ * hoof slides back exactly as fast as the ground goes by (2026-12-02: the legs
+ * used to run ~2.5x faster than the rig moved). One stride covers the
+ * hoof's ground travel (2 x stride) divided by the stance fraction.
+ */
+export const CHARIOT_PHASE_PER_PX = (Math.PI * 2 * HORSE_GALLOP.duty) / (2 * HORSE_GALLOP.stride * LEG_SCALE * CHARIOT_ART.PX);
 /** The shadowed far fore leg stands a little ahead of the near one. */
 const FAR_FORE_DX = 26;
 

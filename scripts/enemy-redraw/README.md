@@ -38,3 +38,5 @@ brightness -0.03). The pastel originals are kept as `*-legacy-pastel.png`.
 `desat.mjs in out k` scales saturation around luma by `k` (alpha untouched).
 The shield soldier was a little too saturated after the 1.3 grade: k 0.85; the
 previous layers are kept as `shield-green-*-legacy-saturated.png`.
+The heavy soldier got the same k 0.85 on 2026-12-02 (`heavy-new-*-legacy-saturated.png`
+are the layers before it).

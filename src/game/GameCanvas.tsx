@@ -30,7 +30,7 @@ import { drawWolfArt, ensureWolfArt, WOLF_ART } from "./wolfArt";
 import { drawLionArt, ensureLionArt, LION_ART } from "./lionArt";
 import { drawSpearKnightArt, ensureSpearKnightArt, SPEAR_KNIGHT_ART } from "./spearKnightArt";
 import { drawMageArt, ensureMageArt, MAGE_ART, mageStaffTip, drawMageStaffLight, drawMageLightBall, drawMageAura, MAGE_LIGHT } from "./mageArt";
-import { drawChariotArt, ensureChariotArt, CHARIOT_ART, CHARIOT_WHEEL } from "./chariotArt";
+import { drawChariotArt, ensureChariotArt, CHARIOT_ART, CHARIOT_WHEEL, CHARIOT_PHASE_PER_PX } from "./chariotArt";
 import { drawSwordSoldierArt, ensureSwordArt, SWORD_SOLDIER_ART, SWORD_ELBOW_SCREEN, SWORD_LUNGE_PX, swordArtHeight, swordSlashAt } from "./swordSoldierArt";
 import { drawTridentSoldierArt, ensureTridentArt, TRIDENT_ART, tridentArtHeight } from "./tridentSoldierArt";
 
@@ -2537,7 +2537,9 @@ function drawSpearKnight(ctx: CanvasRenderingContext2D, e: Entity, camX: number,
   drawSpearKnightArt(ctx, {
     x, groundY,
     flip: e.facing === -1 ? -1 : 1,
-    walkPhase: e.animT * (charging ? 13 : 8),
+    // Slowed 8 -> 5 (walk) and 13 -> 8 (charge), 2026-12-02: the maintainer
+    // found the legs too busy.
+    walkPhase: e.animT * (charging ? 8 : 5),
     moving: true,
     charging,
   });
@@ -2641,7 +2643,7 @@ function drawChariotArcher(ctx: CanvasRenderingContext2D, e: Entity, camX: numbe
   drawChariotArt(ctx, {
     x, groundY,
     flip: e.facing === -1 ? -1 : 1,
-    phase: e.animT * 8,
+    phase: ((e.data?.travel as number | undefined) ?? 0) * CHARIOT_PHASE_PER_PX + e.id,
     wheelAngle: (e.data?.wheelAngle as number | undefined) ?? 0,
     shoot: (e.data?.shootProgress as number | undefined) ?? null,
   });
