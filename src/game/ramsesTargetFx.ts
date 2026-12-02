@@ -2,6 +2,7 @@
 // main visual; supporting pixel embers and shards use the same palette so the
 // whole effect reads as one coherent attack. Visual only — no gameplay here.
 import targetAsset from "@/assets/ramses-target.png";
+import { LEAP_TILT } from "./ramses";
 
 /** Palette sampled from the supplied target artwork. */
 const PALETTE = ["#b90f12", "#e02c12", "#ff5a0a", "#ff9a0a", "#f8c014", "#f9e08a"] as const;
@@ -22,7 +23,8 @@ function h(n: number): number {
 function drawImg(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, alpha: number) {
   if (!ready() || !img) return;
   const w = size;
-  const hgt = size * (img.naturalHeight / img.naturalWidth);
+  // Squashed vertically so the target lies flat on the ground in the top-down view.
+  const hgt = size * (img.naturalHeight / img.naturalWidth) * LEAP_TILT;
   ctx.globalAlpha = alpha;
   ctx.drawImage(img, Math.round(cx - w / 2), Math.round(cy - hgt / 2), Math.round(w), Math.round(hgt));
 }
@@ -46,7 +48,7 @@ export function drawRamsesTarget(
     const a = h(i + 40) * Math.PI * 2;
     const rr = R * (0.8 + h(i + 80) * 0.45);
     const x = cx + Math.cos(a) * rr;
-    const y = cy + Math.sin(a) * rr - cycle * 26;
+    const y = cy + Math.sin(a) * rr * LEAP_TILT - cycle * 26;
     ctx.globalAlpha = (1 - cycle) * 0.9;
     ctx.fillStyle = PALETTE[2 + (i % 4)];
     const s = i % 3 === 0 ? P * 2 : P;

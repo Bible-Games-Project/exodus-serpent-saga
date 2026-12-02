@@ -1616,7 +1616,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
       ctx.drawImage(canvas, cx, cy);
       ctx.globalAlpha = 1;
     }
-    if (e.kind === "ramses") drawRamsesTelegraph(ctx, e, camX, camY);
+    if (e.kind === "ramses") drawRamsesTelegraph(ctx, e, camX, camY, s, cam);
     if (e.kind === "pillarcloud") drawPillarCloud(ctx, e, camX, camY, s.now);
     if (e.kind === "pillarfire") drawPillarFire(ctx, e, camX, camY, s.now);
     if (e.kind === "corpseflame") drawCorpseFlame(ctx, e, camX, camY, s.now);
@@ -3747,17 +3747,18 @@ function drawProceduralEnemy(ctx: CanvasRenderingContext2D, e: Entity, camX: num
 
 
 // ---------------- Ramses ----------------
-function drawRamsesTelegraph(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY: number) {
+function drawRamsesTelegraph(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY: number, s: GameState, cam: { x: number; y: number }) {
   const d = e.data!;
   const phase = d.leapPhase as string;
   if (phase !== "telegraph" && phase !== "airborne") return;
   const tp = d.leapTarget as { x: number; y: number };
   const R = (d.landRadius as number) ?? 90;
-  const cx = tp.x - camX;
-  const cy = tp.y - camY;
+  // The target is not an entity, so bring it to the wrap copy nearest the camera here.
+  const cx = tp.x - Math.round((tp.x - cam.x) / s.worldW) * s.worldW - camX;
+  const cy = tp.y - Math.round((tp.y - cam.y) / s.worldH) * s.worldH - camY;
   const t = e.born + performance.now() / 1000;
   // Supplied Ramses target artwork replaces the old generated circle.
-  const lock = phase === "airborne" ? 1 - Math.max(0, Math.min(1, (d.leapT as number) / 0.75)) : 0;
+  const lock = phase === "airborne" ? 1 - Math.max(0, Math.min(1, (d.leapT as number) / ((d.leapDur as number) ?? 0.75))) : 0;
   drawRamsesTarget(ctx, cx, cy, R, t, lock);
 }
 
@@ -3804,7 +3805,7 @@ function drawRamses(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY
   // Pixel-art ground shadow — big; Ramses is roughly 2x a normal human. It stays
   // on the ground while he leaps, tightening as he rises and spreading on landing.
   const chariot = !!d.chariot && !seated;
-  const airT = phase === "airborne" ? 1 - Math.max(0, Math.min(1, (d.leapT as number) / 0.75)) : 0;
+  const airT = phase === "airborne" ? 1 - Math.max(0, Math.min(1, (d.leapT as number) / ((d.leapDur as number) ?? 0.75))) : 0;
   const ramLift = phase === "airborne" ? 1 - Math.sin(airT * Math.PI) * 0.45 : phase === "land" ? 1.12 : 1;
   drawPixelShadow(ctx, x, y + 11, chariot ? 108 : 70, {
     px: 3, alpha: 0.34, seed: 99, phase: e.animT, sway: seated ? 0 : 0.9, lift: ramLift,
@@ -3813,8 +3814,7 @@ function drawRamses(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY
 
   let bob = 0;
   if (phase === "airborne") {
-    const t = 1 - Math.max(0, Math.min(1, (d.leapT as number) / 0.75));
-    bob = -Math.sin(t * Math.PI) * 130;
+    bob = -Math.sin(airT * Math.PI) * 130;
   } else if (phase === "telegraph") {
     const tt = 1 - Math.max(0, Math.min(1, (d.leapT as number) / 0.9));
     bob = tt < 0.75 ? 4 * Math.min(1, tt / 0.3) : 4 - (tt - 0.75) / 0.25 * 12;

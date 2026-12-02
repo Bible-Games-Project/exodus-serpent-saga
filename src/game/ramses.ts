@@ -7,7 +7,29 @@ import { damagePlayer } from "./bonuses";
 import { resolvePlayerDefeat } from "./playerDefeat";
 import { offscreenEnemySpawn } from "./enemySpawn";
 
-const dist2 = (a: Vec2, b: Vec2) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+/**
+ * Top-down tilt of the leap landing marker: the target is drawn squashed to
+ * this height so it lies on the ground, and the landing hit area is the same
+ * ellipse (maintainer, 2026-12-02).
+ */
+export const LEAP_TILT = 0.68;
+/** Normal leap flight time (s); long catch-up leaps fly longer, see leapDuration. */
+export const LEAP_AIR = 0.75;
+/** Beyond this distance Ramses treats Moses as far away and leaps sooner to catch up. */
+const FAR_DIST = 650;
+/** Longest single leap; farther than this he lands this far along the way and leaps again. */
+const MAX_LEAP = 1400;
+
+/** Shortest offset across the wrapping world edge (the map repeats). */
+function wrapD(a: number, b: number, size: number): number {
+  return ((a - b + size / 2) % size + size) % size - size / 2;
+}
+const wrapTo = (v: number, size: number) => ((v % size) + size) % size;
+
+/** Flight time for a leap of this length: 0.75 s up to ~1.35 s for the longest. */
+export function leapDuration(len: number): number {
+  return LEAP_AIR + Math.max(0, Math.min(0.6, (len - 400) / 1700));
+}
 
 export function spawnRamses(state: GameState): void {
   const spawn = offscreenEnemySpawn(state, 72);
@@ -76,6 +98,15 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
   if (!r) return;
   const d = r.data!;
   const p = state.player;
+  const W = state.worldW, H = state.worldH;
+  const dist2 = (a: Vec2, b: Vec2) => wrapD(a.x, b.x, W) ** 2 + wrapD(a.y, b.y, H) ** 2;
+  /** Leap aim: Moses' position expressed next to Ramses (never across the world). */
+  const aimAtMoses = (): Vec2 => {
+    let ax = wrapD(p.pos.x, r.pos.x, W), ay = wrapD(p.pos.y, r.pos.y, H);
+    const len = Math.hypot(ax, ay);
+    if (len > MAX_LEAP) { ax *= MAX_LEAP / len; ay *= MAX_LEAP / len; }
+    return { x: r.pos.x + ax, y: r.pos.y + ay };
+  };
 
   // Pyramid tomb: Ramses stays down for the revive time, then returns at full HP.
   if (d.downedUntil != null) {
@@ -180,8 +211,8 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
   }
 
   if (phase === "idle") {
-    const dx = p.pos.x - r.pos.x;
-    const dy = p.pos.y - r.pos.y;
+    const dx = wrapD(p.pos.x, r.pos.x, W);
+    const dy = wrapD(p.pos.y, r.pos.y, H);
     const dd = Math.hypot(dx, dy) || 1;
     r.facing = dx > 0 ? 1 : -1;
 
@@ -200,6 +231,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       r.pos.x += (dx / dd) * spd * dt;
       r.pos.y += (dy / dd) * spd * dt;
       helpers.resolveObstacles(r.pos, r.radius);
+      r.pos.x = wrapTo(r.pos.x, W); r.pos.y = wrapTo(r.pos.y, H);
     }
 
     // Contact damage
@@ -221,11 +253,15 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     }
 
     if (d.leapUnlocked) {
-      const cd = ((d.leapCd as number) ?? 0) - dt;
+      // Far from Moses he doesn't trudge after him: the leap comes much sooner
+      // so he keeps hunting him by jumping (maintainer, 2026-12-02).
+      const far = dd > FAR_DIST;
+      let cd = ((d.leapCd as number) ?? 0) - dt;
+      if (far) cd = Math.min(cd, 1.2);
       if (cd <= 0) {
         d.leapPhase = "telegraph";
         d.leapT = 0.9;
-        d.leapTarget = { x: p.pos.x, y: p.pos.y };
+        d.leapTarget = aimAtMoses();
         d.leapFrom = { x: r.pos.x, y: r.pos.y };
       } else {
         d.leapCd = cd;
@@ -236,18 +272,20 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     d.leapT = ((d.leapT as number) ?? 0) - dt;
     const tp = d.leapTarget as Vec2;
     if ((d.leapT as number) > 0.45) {
-      tp.x = tp.x * 0.75 + p.pos.x * 0.25;
-      tp.y = tp.y * 0.75 + p.pos.y * 0.25;
+      const aim = aimAtMoses();
+      tp.x = tp.x * 0.75 + aim.x * 0.25;
+      tp.y = tp.y * 0.75 + aim.y * 0.25;
     }
     if ((d.leapT as number) <= 0) {
       d.leapPhase = "airborne";
-      d.leapT = 0.75;
+      d.leapDur = leapDuration(Math.hypot(tp.x - r.pos.x, tp.y - r.pos.y));
+      d.leapT = d.leapDur;
       snd(state, "boss.leap", r.pos);
       d.leapFrom = { x: r.pos.x, y: r.pos.y };
     }
   } else if (phase === "airborne") {
     d.leapT = ((d.leapT as number) ?? 0) - dt;
-    const total = 0.75;
+    const total = (d.leapDur as number) ?? LEAP_AIR;
     const t = 1 - Math.max(0, Math.min(1, (d.leapT as number) / total));
     const from = d.leapFrom as Vec2;
     const to = d.leapTarget as Vec2;
@@ -256,10 +294,13 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     if ((d.leapT as number) <= 0) {
       d.leapPhase = "land";
       d.leapT = 0.4;
-      r.pos.x = to.x; r.pos.y = to.y;
+      r.pos.x = wrapTo(to.x, W); r.pos.y = wrapTo(to.y, H);
+      to.x = r.pos.x; to.y = r.pos.y;
       snd(state, "boss.land", r.pos);
       const R = d.landRadius as number;
-      if (dist2(r.pos, p.pos) < R * R && !isInvuln(state)) {
+      // Hit area = the tilted marker the player saw (an ellipse on the ground).
+      const lx = wrapD(p.pos.x, r.pos.x, W) / R, ly = wrapD(p.pos.y, r.pos.y, H) / (R * LEAP_TILT);
+      if (lx * lx + ly * ly < 1 && !isInvuln(state)) {
         damagePlayer(state, (d.landDmg as number), false, r);
         state.damageImpactKind = "ramses";
         resolvePlayerDefeat(state);
@@ -271,6 +312,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     if ((d.leapT as number) <= 0) {
       d.leapPhase = "idle";
       d.leapCd = 7 + Math.random() * 3;
+      d.leapDur = LEAP_AIR;
     }
   }
 }
