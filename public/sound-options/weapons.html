@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Weapon hit sounds — Exodus Survivors</title>
+<style>
+  body { margin: 0; padding: 24px 16px 48px; font-family: system-ui, sans-serif; background: #2a1a0c; color: #fdeec4; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 0 0 18px; color: #d9c08a; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; max-width: 980px; }
+  button { display: flex; align-items: center; gap: 12px; padding: 14px; border: 2px solid #6b4520; border-radius: 8px; background: #fdeec4; color: #3a2412; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+  button:hover { background: #f5d88e; }
+  button.on { background: #e9c168; border-color: #3a2412; }
+  b { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; border-radius: 50%; background: #3a2412; color: #fdeec4; font-size: 15px; }
+  h2 { font-size: 15px; margin: 26px 0 10px; color: #d9c08a; }
+</style>
+</head>
+<body>
+<h1>Moses' weapon hit sounds — A / B</h1>
+<p>Tap a button to hear it. Each one is played twice, the way it sounds when a weapon hits two enemies in a row. A is the one in the game now. Tell the Build chat which ones to change (for example "sword B").</p>
+<h2>Reference: the staff/branch hit in the game (Attack 4)</h2>
+<div class="grid" id="ref"></div>
+<div id="weapons"></div>
+<script>
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const cache = {};
+  async function buffer(url) {
+    if (!cache[url]) cache[url] = fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
+    return cache[url];
+  }
+  async function play(url, el) {
+    ctx.resume();
+    document.querySelectorAll("button.on").forEach((b) => b.classList.remove("on"));
+    el.classList.add("on");
+    const buf = await buffer(url);
+    [0, 0.45].forEach((t) => {
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.connect(ctx.destination);
+      s.start(ctx.currentTime + t);
+    });
+  }
+  function add(parent, label, name, url) {
+    const el = document.createElement("button");
+    el.innerHTML = `<b></b><span></span>`;
+    el.querySelector("b").textContent = label;
+    el.querySelector("span").textContent = name;
+    el.onclick = () => play(url, el);
+    parent.appendChild(el);
+  }
+  add(document.getElementById("ref"), "S", "Staff hit: crisp snap hit", "/audio/Library/AttackOptions/attack-04.mp3");
+  const DIR = "/audio/Library/ClaudeWeapons/";
+  fetch(DIR + "pack.json").then((r) => r.json()).then((pack) => {
+    const root = document.getElementById("weapons");
+    const groups = new Map();
+    for (const s of pack.sounds) {
+      // "Sword hit A: bright slice + short ring" -> section "Sword hit", button "A", text "bright slice + short ring"
+      const m = /^(.*) ([AB]): (.*)$/.exec(s.name) || [s.name, s.name, "?", ""];
+      if (!groups.has(m[1])) {
+        const h = document.createElement("h2");
+        h.textContent = m[1];
+        const grid = document.createElement("div");
+        grid.className = "grid";
+        root.append(h, grid);
+        groups.set(m[1], grid);
+      }
+      add(groups.get(m[1]), m[2], m[3], DIR + s.file);
+    }
+  });
+</script>
+</body>
+</html>

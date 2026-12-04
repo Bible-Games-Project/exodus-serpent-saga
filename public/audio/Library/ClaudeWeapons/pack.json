@@ -1,0 +1,182 @@
+{
+  "source": "Claude (procedural)",
+  "license": "Original procedural sounds made for this game (scripts/claude-sounds/weapon-synth.ts); no third-party audio",
+  "sounds": [
+    {
+      "file": "spear-hit-a.mp3",
+      "name": "Spear hit A: piercing stab",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.spear.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "spear-hit-b.mp3",
+      "name": "Spear hit B: deeper stab",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.spear.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "sword-hit-a.mp3",
+      "name": "Sword hit A: bright slice + short ring",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.sword.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "sword-hit-b.mp3",
+      "name": "Sword hit B: rising shing + ring",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.sword.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "sword-crit-a.mp3",
+      "name": "Sword critical A: heavy slice + long ring",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.sword.crit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "sword-crit-b.mp3",
+      "name": "Sword critical B: heavier, lower ring",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.sword.crit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "dagger-hit-a.mp3",
+      "name": "Dagger hit A: light metal tick-stab",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.dagger.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "dagger-hit-b.mp3",
+      "name": "Dagger hit B: thinner tick",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.dagger.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "axe-hit-a.mp3",
+      "name": "Axe hit A: heavy woody chop",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.axe.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "axe-hit-b.mp3",
+      "name": "Axe hit B: meatier crunch",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.axe.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "axe-impact-a.mp3",
+      "name": "Axe ground cut A: chop into earth + debris",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.axe.impact",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "axe-impact-b.mp3",
+      "name": "Axe ground cut B: chop into rock + grit",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.axe.impact",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "mace-hit-a.mp3",
+      "name": "Mace hit A: deep blunt bonk + metal",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.mace.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "mace-hit-b.mp3",
+      "name": "Mace hit B: rounder bonk, more iron",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.mace.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "mace-impact-a.mp3",
+      "name": "Mace ground slam A: low thump + crunchy debris",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.mace.impact",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "mace-impact-b.mp3",
+      "name": "Mace ground slam B: deeper slam + more rubble",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.mace.impact",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "harpoon-hit-a.mp3",
+      "name": "Harpoon hit A: pointed wet thunk",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.harpoon.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "harpoon-hit-b.mp3",
+      "name": "Harpoon hit B: splashier thunk",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.harpoon.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "boomerang-hit-a.mp3",
+      "name": "Boomerang hit A: hollow wooden thwack",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.boomerang.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "boomerang-hit-b.mp3",
+      "name": "Boomerang hit B: higher, drier thwack",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.boomerang.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "ring-hit-a.mp3",
+      "name": "Ring hit A: bright metal ping",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.ring.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    },
+    {
+      "file": "ring-hit-b.mp3",
+      "name": "Ring hit B: clangier ping",
+      "group": "Weapons (Claude, procedural)",
+      "action": "weapon.ring.hit",
+      "author": "Claude (procedural)",
+      "url": ""
+    }
+  ]
+}

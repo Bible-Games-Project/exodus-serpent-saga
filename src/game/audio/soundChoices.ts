@@ -163,14 +163,13 @@ export const DEFAULT_SOUNDS: Record<string, string> = {
  * maintainer chose option F (Kenney wooden plank), then asked for general
  * attack sounds and picked Attack 4: crisp snap hit (AttackOptions pack,
  * listening page public/sound-options/attack.html).
- * 2026-12-04: every other weapon of Moses got its own hit from free Kenney CC0
- * samples (KenneyWeapons pack, scripts/claude-sounds/kenney-weapons.ts); the
- * staff/branch keeps Attack 4.
+ * 2026-12-04: every other weapon of Moses got its own hit; the staff/branch keeps Attack 4.
+ * 2026-12-04 (later): maintainer disliked the Kenney blends; procedural ClaudeWeapons pack replaced them.
  */
 function PICKS(): Record<string, string> {
   const FX = "audio/Library/ClaudeFx/";
   const DEATH = "audio/Library/ElevenFx/";
-  const KW = "audio/Library/KenneyWeapons/";
+  const CW = "audio/Library/ClaudeWeapons/";
   const keep = (id: string) => id === "pickup.xp" || SOUND_EVENTS.find((e) => e.id === id)?.category === "ui";
   const out: Record<string, string> = {};
   for (const ev of SOUND_EVENTS) if (!keep(ev.id)) out[ev.id] = "";
@@ -188,17 +187,17 @@ function PICKS(): Record<string, string> {
     "bonus.lightning": `${FX}bonus-pickup-1.mp3`,
     "bonus.shield": `${FX}bonus-pickup-1.mp3`,
     "weapon.staff.hit": "audio/Library/AttackOptions/attack-04.mp3",
-    "weapon.spear.hit": `${KW}spear-hit.mp3`,
-    "weapon.sword.hit": `${KW}sword-hit.mp3`,
-    "weapon.sword.crit": `${KW}sword-crit.mp3`,
-    "weapon.dagger.hit": `${KW}dagger-hit.mp3`,
-    "weapon.axe.hit": `${KW}axe-hit.mp3`,
-    "weapon.axe.impact": `${KW}axe-impact.mp3`,
-    "weapon.mace.hit": `${KW}mace-hit.mp3`,
-    "weapon.mace.impact": `${KW}mace-impact.mp3`,
-    "weapon.harpoon.hit": `${KW}harpoon-hit.mp3`,
-    "weapon.boomerang.hit": `${KW}boomerang-hit.mp3`,
-    "weapon.ring.hit": `${KW}ring-hit.mp3`,
+    "weapon.spear.hit": `${CW}spear-hit-a.mp3`,
+    "weapon.sword.hit": `${CW}sword-hit-a.mp3`,
+    "weapon.sword.crit": `${CW}sword-crit-a.mp3`,
+    "weapon.dagger.hit": `${CW}dagger-hit-a.mp3`,
+    "weapon.axe.hit": `${CW}axe-hit-a.mp3`,
+    "weapon.axe.impact": `${CW}axe-impact-a.mp3`,
+    "weapon.mace.hit": `${CW}mace-hit-a.mp3`,
+    "weapon.mace.impact": `${CW}mace-impact-a.mp3`,
+    "weapon.harpoon.hit": `${CW}harpoon-hit-a.mp3`,
+    "weapon.boomerang.hit": `${CW}boomerang-hit-a.mp3`,
+    "weapon.ring.hit": `${CW}ring-hit-a.mp3`,
     "weapon.projectile.hit": `${FX}soft-hit-1.mp3`,
   });
   return out;
@@ -218,6 +217,7 @@ const RESETS: Array<[string, string[]]> = [
   ["2026-11-30c", ["weapon.staff.hit"]],
   ["2026-11-30d", ["weapon.staff.hit"]],
   ["2026-12-04", ["weapon.spear.hit", "weapon.sword.hit", "weapon.sword.crit", "weapon.dagger.hit", "weapon.axe.hit", "weapon.axe.impact", "weapon.mace.hit", "weapon.mace.impact", "weapon.harpoon.hit", "weapon.boomerang.hit", "weapon.ring.hit"]],
+  ["2026-12-04b", ["weapon.spear.hit", "weapon.sword.hit", "weapon.sword.crit", "weapon.dagger.hit", "weapon.axe.hit", "weapon.axe.impact", "weapon.mace.hit", "weapon.mace.impact", "weapon.harpoon.hit", "weapon.boomerang.hit", "weapon.ring.hit"]],
 ];
 const RESET_KEY = "exodus-survivors:sound-resets";
 export const CHOICES_EVENT = "exodus-survivors:sound-choices-changed";
