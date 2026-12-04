@@ -90,6 +90,18 @@ export function spawnRamses(state: GameState): void {
   state.obstacles?.push({ pos: thronePos, r: 40 });
 }
 
+/** Test Map: take Ramses (and his throne) off the map; turning him back on spawns a fresh one. */
+export function removeRamses(state: GameState): void {
+  state.ramsesPending = false;
+  if (state.ramsesId != null) state.entities.delete(state.ramsesId);
+  state.ramsesId = undefined;
+  for (const [id, e] of state.entities) {
+    if (e.kind !== "throne") continue;
+    state.entities.delete(id);
+    if (state.obstacles) state.obstacles = state.obstacles.filter((o) => o.pos !== e.pos);
+  }
+}
+
 // Called every frame in engine update.
 export function tickRamses(state: GameState, dt: number, helpers: { resolveObstacles: (pos: Vec2, r: number) => void; spawnEnemyProjectile: (owner: Entity, dir: Vec2, kind: string, spd: number, dmg: number, ttl: number) => void }): void {
   const id = state.ramsesId;
@@ -135,6 +147,21 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       d.atkCd = 1.5;
     }
     d.leapUnlocked = lvl >= 3;
+    // Lower levels chosen mid-run: back to his throne / off the chariot.
+    if (lvl === 1 && d.active && d.leapPhase !== "airborne") {
+      d.active = false;
+      d.seated = true;
+      d.leapPhase = "idle";
+      d.atkPhase = "idle";
+      r.pos.x = d.throneX as number;
+      r.pos.y = d.throneY as number;
+      r.facing = -1;
+    }
+    if (lvl < 4 && d.chariot) {
+      d.chariot = false;
+      r.radius = 28;
+      d.contactDmg = 20;
+    }
     if (lvl >= 4 && !d.chariot) {
       d.chariot = true;
       r.radius = 34;

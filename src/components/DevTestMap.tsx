@@ -22,6 +22,7 @@ import type { PlagueId } from "@/game/types";
 import type { TestMapConfig } from "@/game/types";
 import { EquipmentControls } from "./EquipmentControls";
 import { ChampionControls } from "./ChampionControls";
+import { RamsesControls } from "./RamsesControls";
 import { IconInventory } from "./IconInventory";
 import { SoundTesting } from "./SoundTesting";
 import { Button } from "./ui/button";
@@ -311,10 +312,11 @@ export default function TestMapPage() {
         />
         <div className="test-equipment-live">
           <div className="flex gap-2">
-            <Button variant="secondary" aria-expanded={equipmentOpen} onClick={() => setEquipmentOpen(on => !on)}>Equipment</Button>
+            <Button variant="secondary" aria-expanded={equipmentOpen} onClick={() => setEquipmentOpen(on => !on)}>Equipment & Ramses</Button>
             <Button variant="secondary" onClick={() => { setGameOver(null); setPaused(false); setRunKey(k => k + 1); }}>Reset</Button>
           </div>
           {equipmentOpen && <div className="test-equipment-panel">
+            <RamsesControls value={cfg} onChange={patch => setCfg(c => c ? { ...c, ...patch } : c)} />
             <EquipmentControls value={cfg.equipment} onChange={equipment => setCfg(c => c ? { ...c, equipment } : c)} />
             <ChampionControls value={cfg} onChange={patch => setCfg(c => c ? { ...c, ...patch } : c)} />
           </div>}

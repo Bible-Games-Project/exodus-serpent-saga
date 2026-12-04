@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { AARON, FLY, FROG, GEM, PALM, PYRAMID, ROCK, SOLDIER, renderSprite, type Sprite } from "./sprites";
 import { drawRamsesArt, drawRamsesSeatedArt, RAMSES_VISUAL_VERSION } from "./ramsesArt";
 import { drawRamsesChariot, ensureRamsesChariotArt } from "./ramsesChariotArt";
+import { removeRamses } from "./ramses";
 import { drawAngel } from "./angelArt";
 import { bar as allyHpBar, barFx, healBarGlow, drawAlly, drawAllyFx, drawAllyWater } from "./allyArt";
 import { drawSoldierArt, ensureSoldierArt, SOLDIER_ART } from "./soldierArt";
@@ -311,6 +312,10 @@ export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Pr
     const eq = JSON.stringify(testConfig.equipment ?? null);
     if (eq !== appliedEquipmentRef.current) { appliedEquipmentRef.current = eq; applyTestEquipment(state, testConfig); }
     state.testMap = testConfig;
+    // Ramses on/off live; his level is read every frame by tickRamses.
+    const hasRamses = state.ramsesId != null || !!state.ramsesPending;
+    if (testConfig.ramses && !hasRamses) state.ramsesPending = true;
+    if (!testConfig.ramses && hasRamses) removeRamses(state);
     // Champions: recruit, dismiss or change level live.
     for (const [id, on] of Object.entries(testConfig.champions ?? {})) {
       const npc = id as import("./types").NpcId;

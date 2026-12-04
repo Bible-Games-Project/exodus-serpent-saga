@@ -219,6 +219,8 @@ export type GameState = {
 
   /** Set only for the separate Test Map session. */
   testMap?: TestMapConfig;
+  /** Test Map: food health bonus (%) currently applied to maxHp, so changing food doesn't stack. */
+  testFoodPct?: number;
 
   /** Shop loadout applied at run start (see game/loadout.ts). */
   loadout?: import("./loadout").Loadout;
