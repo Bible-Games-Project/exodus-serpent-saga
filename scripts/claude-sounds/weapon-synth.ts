@@ -3,11 +3,13 @@
 // dsp.ts toolkit: no samples, no paid or AI services (maintainer request
 // 2026-12-04 after disliking the Kenney blends). Each sound starts with a short
 // crisp snap like Attack 4 and then gets its own body (metal ring, wood, thud,
-// debris, water). Two takes per sound (A is the default, B an alternative) are
-// written to public/audio/Library/ClaudeWeapons/ with a pack.json, levelled to the
-// loudness of Attack 4 (K-weighted, loudest 400 ms) with a soft peak limiter.
+// debris, water). Two takes per sound (A/B, and C/D for the redone ones in
+// RETAKES) are written to public/audio/Library/ClaudeWeapons/ with a pack.json,
+// levelled to the loudness of Attack 4 (K-weighted, loudest 200 ms) with a soft
+// peak limiter. Rendering is deterministic (seeded), so re-running reproduces the
+// same files; pass a file-name prefix to render only those (e.g. axe-hit-c).
 //
-//   bun scripts/claude-sounds/weapon-synth.ts
+//   bun scripts/claude-sounds/weapon-synth.ts [file-prefix]
 //   bun scripts/build-sound-library.ts
 //
 // Compare the takes on public/sound-options/weapons.html.
@@ -64,7 +66,8 @@ function layers(d: number, parts: Array<[Buf, number, number]>): Buf {
 }
 
 // ---------- recipes ----------
-type Recipe = { file: string; action: string; label: string; takes: [string, string]; make: (v: Take) => Buf };
+/** letters: the two take names (A/B unless set); loud: dB relative to Attack 4. */
+type Recipe = { file: string; action: string; label: string; letters?: [string, string]; loud?: number; takes: [string, string]; make: (v: Take) => Buf };
 const RECIPES: Recipe[] = [
   {
     file: "spear-hit", action: "weapon.spear.hit", label: "Spear hit",
@@ -195,6 +198,136 @@ const RECIPES: Recipe[] = [
   },
 ];
 
+/**
+ * Second round (2026-12-04, maintainer feedback): the A/B takes of axe, dagger,
+ * boomerang, mace and ring were rejected; spear, sword and harpoon were approved.
+ * These are new characters, not tweaks: fewer toy-like tuned partials, more
+ * noise-and-thud like the approved sounds. The axe and mace ground impacts are
+ * redone to match their new hits. The boomerang is meant to be discreet: a soft,
+ * short tap levelled well below Attack 4.
+ */
+const RETAKES: Recipe[] = [
+  {
+    file: "axe-hit", action: "weapon.axe.hit", label: "Axe hit", letters: ["C", "D"],
+    takes: ["clean heavy cleave", "thick meaty chop"],
+    make: (v) => v === 0
+      ? layers(0.26, [
+        [snap(2200, 0.007, 1.0), 0, 0.22],
+        [sweep(0.03, 4200, 1600, 1.6, 0.0005, 0.005), 0, 0.12],
+        [sweep(0.12, 950, 520, 1.4, 0.001, 0.03), 0.003, 0.26],
+        [thump(155, 62, 0.22, 0.05), 0.002, 0.3],
+        [punch(0.1, 2200, 400, 0.018), 0, 0.1],
+      ])
+      : layers(0.28, [
+        [snap(1800, 0.008, 0.9), 0, 0.18],
+        [sweep(0.16, 1300, 260, 3, 0.002, 0.04), 0.002, 0.28],
+        [thump(125, 55, 0.25, 0.06), 0, 0.32],
+        [punch(0.14, 1600, 250, 0.035), 0, 0.22],
+      ]),
+  },
+  {
+    file: "axe-impact", action: "weapon.axe.impact", label: "Axe ground cut", letters: ["C", "D"],
+    takes: ["cleave into earth + dirt spray", "deep chop + crumbling soil"],
+    make: (v) => v === 0
+      ? layers(0.58, [
+        [snap(2200, 0.007, 1.0), 0, 0.15],
+        [sweep(0.03, 4200, 1600, 1.6, 0.0005, 0.005), 0, 0.08],
+        [sweep(0.12, 900, 450, 1.4, 0.001, 0.03), 0.003, 0.17],
+        [thump(130, 50, 0.3, 0.07), 0, 0.28],
+        [ad(bp(pink(0.5), [3500, 1500], 0.7), 0.012, 0.11), 0.01, 0.22],
+        [crackle(0.45, (t) => 180 * Math.exp(-t * 7), 1800, 0.8, 0.002), 0.02, 0.1],
+      ])
+      : layers(0.6, [
+        [snap(1800, 0.008, 0.9), 0, 0.14],
+        [sweep(0.16, 1200, 250, 3, 0.002, 0.04), 0.002, 0.18],
+        [thump(110, 45, 0.4, 0.09), 0, 0.3],
+        [ad(lp(pink(0.5), [1400, 400], 0.7), 0.008, 0.12), 0.005, 0.2],
+        [crackle(0.5, (t) => 260 * Math.exp(-t * 5), 900, 0.7, 0.004), 0.02, 0.18],
+      ]),
+  },
+  {
+    file: "dagger-hit", action: "weapon.dagger.hit", label: "Dagger hit", letters: ["C", "D"],
+    takes: ["quick soft stab", "small slash nick"],
+    make: (v) => v === 0
+      ? layers(0.14, [
+        [snap(3000, 0.003, 1.6), 0, 0.4],
+        [ad(hp(white(0.02), 5000), 0.0003, 0.002), 0, 0.08],
+        [sweep(0.05, 1800, 700, 1.5, 0.0008, 0.01), 0.002, 0.2],
+        [thump(210, 120, 0.08, 0.016), 0.003, 0.32],
+      ])
+      : layers(0.16, [
+        [ad(bp(white(0.05), [1800, 5200], 1.8), 0.018, 0.008), 0, 0.35],
+        [snap(3400, 0.003, 1.3), 0.02, 0.35],
+        [thump(240, 140, 0.07, 0.012), 0.022, 0.3],
+      ]),
+  },
+  {
+    file: "boomerang-hit", action: "weapon.boomerang.hit", label: "Boomerang hit", letters: ["C", "D"], loud: -6,
+    takes: ["soft wooden tap", "light airy tap"],
+    make: (v) => v === 0
+      ? layers(0.11, [
+        [ad(lp(white(0.03), 2600, 0.7), 0.0008, 0.004), 0, 0.3],
+        [thump(420, 280, 0.08, 0.012), 0, 0.5],
+        [ad(bp(white(0.06), 900, 2), 0.001, 0.01), 0, 0.2],
+      ])
+      : layers(0.13, [
+        [ad(bp(pink(0.08), [1400, 700], 0.8), 0.003, 0.014), 0, 0.45],
+        [thump(520, 360, 0.07, 0.01), 0.002, 0.35],
+        [ad(lp(white(0.02), 3000, 0.7), 0.001, 0.003), 0.002, 0.2],
+      ]),
+  },
+  {
+    file: "mace-hit", action: "weapon.mace.hit", label: "Mace hit", letters: ["C", "D"],
+    takes: ["crushing crunch blow", "heavy padded whap"],
+    make: (v) => v === 0
+      ? layers(0.3, [
+        [snap(1600, 0.007, 0.9), 0, 0.15],
+        [crackle(0.06, (t) => 3000 * Math.exp(-t * 60), 1000, 0.7, 0.002), 0.002, 0.25],
+        [thump(135, 52, 0.24, 0.055), 0, 0.35],
+        [punch(0.12, 2000, 220, 0.03), 0, 0.25],
+      ])
+      : layers(0.28, [
+        [ad(bp(white(0.04), 1000, 1), 0.0005, 0.008), 0, 0.25],
+        [thump(165, 62, 0.22, 0.05), 0, 0.4],
+        [punch(0.12, 3000, 300, 0.025), 0, 0.35],
+      ]),
+  },
+  {
+    file: "mace-impact", action: "weapon.mace.impact", label: "Mace ground slam", letters: ["C", "D"],
+    takes: ["deep slam + crunching rubble", "heavy boom + dust puff"],
+    make: (v) => v === 0
+      ? reverb(layers(0.55, [
+        [snap(1400, 0.008, 0.9), 0, 0.1],
+        [crackle(0.08, (t) => 3000 * Math.exp(-t * 50), 1000, 0.7, 0.002), 0.002, 0.15],
+        [thump(100, 40, 0.45, 0.1), 0, 0.33],
+        [punch(0.2, 1500, 180, 0.05), 0, 0.17],
+        [crackle(0.45, (t) => 350 * Math.exp(-t * 6), 1300, 0.8, 0.004), 0.03, 0.25],
+      ]), 0.1, 0.4, 0.5, 0.08)
+      : reverb(layers(0.58, [
+        [ad(bp(white(0.05), 900, 1), 0.0005, 0.01), 0, 0.15],
+        [thump(120, 38, 0.5, 0.12), 0, 0.4],
+        [punch(0.2, 2500, 250, 0.04), 0, 0.2],
+        [ad(bp(pink(0.5), [1800, 700], 0.6), 0.03, 0.12), 0.01, 0.25],
+      ]), 0.12, 0.45, 0.5, 0.08),
+  },
+  {
+    file: "ring-hit", action: "weapon.ring.hit", label: "Ring hit", letters: ["C", "D"],
+    takes: ["short metal chink", "damped brass tonk"],
+    make: (v) => v === 0
+      ? layers(0.16, [
+        [snap(4000, 0.002, 1.3), 0, 0.3],
+        [modal(1650, 0.12, [[1, 1, 0.03], [2.37, 0.7, 0.022], [3.9, 0.4, 0.012]]), 0.001, 0.45],
+        [thump(230, 130, 0.06, 0.012), 0, 0.25],
+      ])
+      : layers(0.2, [
+        [snap(2500, 0.004, 1.1), 0, 0.25],
+        [modal(880, 0.18, scaleTau(METAL, 0.07)), 0.001, 0.4],
+        [thump(260, 150, 0.08, 0.018), 0, 0.2],
+        [punch(0.05, 2500, 600, 0.01), 0, 0.15],
+      ]),
+  },
+];
+
 // ---------- loudness (ITU-R BS.1770 K-weighting, loudest 200 ms window) ----------
 // 200 ms is about how long the ear sums a short sound, so a 30 ms snap and a
 // 300 ms ring with the same reading sound about as loud.
@@ -267,25 +400,30 @@ const db = (x: number) => (20 * Math.log10(x + 1e-12)).toFixed(1);
 const target = loudness(decode(REFERENCE));
 console.log(`attack-04 reference: ${target.toFixed(1)} LUFS (K-weighted, loudest ${WINDOW * 1000} ms)`);
 mkdirSync(OUT, { recursive: true });
+const only = process.argv[2];
 const sounds: Array<{ file: string; name: string; group: string; action: string; author: string; url: string }> = [];
-for (const r of RECIPES) {
+// Newest takes first, so the picker and the listening page show them on top.
+for (const r of [...RETAKES, ...RECIPES]) {
+  const letters = r.letters ?? ["A", "B"];
   for (const v of [0, 1] as const) {
-    const letter = v ? "B" : "A";
+    const letter = letters[v];
     const file = `${r.file}-${letter.toLowerCase()}.mp3`;
-    setSeed(hash(r.file) + v * 977);
+    sounds.push({ file, name: `${r.label} ${letter}: ${r.takes[v]}`, group: "Weapons (Claude, procedural)", action: r.action, author: "Claude (procedural)", url: "" });
+    if (only && !file.startsWith(only)) continue;
+    setSeed(hash(r.letters ? `${r.file}-${letters.join("")}` : r.file) + v * 977);
+    const aimAt = target + (r.loud ?? 0);
     // Nothing below ~70 Hz: phone speakers drop it and it only eats headroom.
     const raw = fadeIn(trim(hp(r.make(v), 70, 0.6), 0.0008), 0.0005);
     if (!raw.every(Number.isFinite)) throw new Error(`${file}: not finite`);
     // The MP3 encoder shifts the level a little: measure the decoded file and correct.
-    let aim = target, b = raw;
+    let aim = aimAt, b = raw;
     for (let pass = 0; pass < 3; pass++) {
       b = fade(fadeIn(level(raw.slice(), aim), 0.0005), 0.02);
       encode(b, join(OUT, file));
-      const err = loudness(decode(join(OUT, file))) - target;
+      const err = loudness(decode(join(OUT, file))) - aimAt;
       if (Math.abs(err) < 0.15) break;
       aim -= err;
     }
-    sounds.push({ file, name: `${r.label} ${letter}: ${r.takes[v]}`, group: "Weapons (Claude, procedural)", action: r.action, author: "Claude (procedural)", url: "" });
     const dec = decode(join(OUT, file));
     console.log(`${file.padEnd(22)} ${(b.length / SR).toFixed(2)}s  ${loudness(dec).toFixed(1)} LUFS  peak ${db(peakOf(dec))} dB`);
   }

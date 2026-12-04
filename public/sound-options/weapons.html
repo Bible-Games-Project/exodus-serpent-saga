@@ -18,11 +18,14 @@
 </style>
 </head>
 <body>
-<h1>Moses' weapon hit sounds — A / B</h1>
-<p>Tap a button to hear it. Each one is played twice, the way it sounds when a weapon hits two enemies in a row. A is the one in the game now. Tell the Build chat which ones to change (for example "sword B").</p>
+<h1>Moses' weapon hit sounds</h1>
+<p>Tap a button to hear it. Each one is played twice, the way it sounds when a weapon hits two enemies in a row. In the game now: C for axe, dagger, boomerang, mace and ring; A for spear, sword and harpoon. Tell the Build chat which ones to change (for example "axe D").</p>
 <h2>Reference: the staff/branch hit in the game (Attack 4)</h2>
 <div class="grid" id="ref"></div>
-<div id="weapons"></div>
+<h1 style="margin-top:32px">New takes (C / D)</h1>
+<div id="new"></div>
+<h1 style="margin-top:32px">Earlier takes (A / B)</h1>
+<div id="old"></div>
 <script>
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   const cache = {};
@@ -53,20 +56,21 @@
   add(document.getElementById("ref"), "S", "Staff hit: crisp snap hit", "/audio/Library/AttackOptions/attack-04.mp3");
   const DIR = "/audio/Library/ClaudeWeapons/";
   fetch(DIR + "pack.json").then((r) => r.json()).then((pack) => {
-    const root = document.getElementById("weapons");
     const groups = new Map();
     for (const s of pack.sounds) {
       // "Sword hit A: bright slice + short ring" -> section "Sword hit", button "A", text "bright slice + short ring"
-      const m = /^(.*) ([AB]): (.*)$/.exec(s.name) || [s.name, s.name, "?", ""];
-      if (!groups.has(m[1])) {
+      const m = /^(.*) ([A-Z]): (.*)$/.exec(s.name) || [s.name, s.name, "?", ""];
+      const root = document.getElementById("AB".includes(m[2]) ? "old" : "new");
+      const key = root.id + m[1];
+      if (!groups.has(key)) {
         const h = document.createElement("h2");
         h.textContent = m[1];
         const grid = document.createElement("div");
         grid.className = "grid";
         root.append(h, grid);
-        groups.set(m[1], grid);
+        groups.set(key, grid);
       }
-      add(groups.get(m[1]), m[2], m[3], DIR + s.file);
+      add(groups.get(key), m[2], m[3], DIR + s.file);
     }
   });
 </script>

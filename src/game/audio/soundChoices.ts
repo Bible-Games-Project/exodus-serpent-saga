@@ -165,6 +165,7 @@ export const DEFAULT_SOUNDS: Record<string, string> = {
  * listening page public/sound-options/attack.html).
  * 2026-12-04: every other weapon of Moses got its own hit; the staff/branch keeps Attack 4.
  * 2026-12-04 (later): maintainer disliked the Kenney blends; procedural ClaudeWeapons pack replaced them.
+ * 2026-12-04 (evening): axe, dagger, boomerang (now discreet), mace and ring A/B rejected; new takes C are the default.
  */
 function PICKS(): Record<string, string> {
   const FX = "audio/Library/ClaudeFx/";
@@ -190,14 +191,14 @@ function PICKS(): Record<string, string> {
     "weapon.spear.hit": `${CW}spear-hit-a.mp3`,
     "weapon.sword.hit": `${CW}sword-hit-a.mp3`,
     "weapon.sword.crit": `${CW}sword-crit-a.mp3`,
-    "weapon.dagger.hit": `${CW}dagger-hit-a.mp3`,
-    "weapon.axe.hit": `${CW}axe-hit-a.mp3`,
-    "weapon.axe.impact": `${CW}axe-impact-a.mp3`,
-    "weapon.mace.hit": `${CW}mace-hit-a.mp3`,
-    "weapon.mace.impact": `${CW}mace-impact-a.mp3`,
+    "weapon.dagger.hit": `${CW}dagger-hit-c.mp3`,
+    "weapon.axe.hit": `${CW}axe-hit-c.mp3`,
+    "weapon.axe.impact": `${CW}axe-impact-c.mp3`,
+    "weapon.mace.hit": `${CW}mace-hit-c.mp3`,
+    "weapon.mace.impact": `${CW}mace-impact-c.mp3`,
     "weapon.harpoon.hit": `${CW}harpoon-hit-a.mp3`,
-    "weapon.boomerang.hit": `${CW}boomerang-hit-a.mp3`,
-    "weapon.ring.hit": `${CW}ring-hit-a.mp3`,
+    "weapon.boomerang.hit": `${CW}boomerang-hit-c.mp3`,
+    "weapon.ring.hit": `${CW}ring-hit-c.mp3`,
     "weapon.projectile.hit": `${FX}soft-hit-1.mp3`,
   });
   return out;
@@ -218,6 +219,7 @@ const RESETS: Array<[string, string[]]> = [
   ["2026-11-30d", ["weapon.staff.hit"]],
   ["2026-12-04", ["weapon.spear.hit", "weapon.sword.hit", "weapon.sword.crit", "weapon.dagger.hit", "weapon.axe.hit", "weapon.axe.impact", "weapon.mace.hit", "weapon.mace.impact", "weapon.harpoon.hit", "weapon.boomerang.hit", "weapon.ring.hit"]],
   ["2026-12-04b", ["weapon.spear.hit", "weapon.sword.hit", "weapon.sword.crit", "weapon.dagger.hit", "weapon.axe.hit", "weapon.axe.impact", "weapon.mace.hit", "weapon.mace.impact", "weapon.harpoon.hit", "weapon.boomerang.hit", "weapon.ring.hit"]],
+  ["2026-12-04c", ["weapon.dagger.hit", "weapon.axe.hit", "weapon.axe.impact", "weapon.mace.hit", "weapon.mace.impact", "weapon.boomerang.hit", "weapon.ring.hit"]],
 ];
 const RESET_KEY = "exodus-survivors:sound-resets";
 export const CHOICES_EVENT = "exodus-survivors:sound-choices-changed";
