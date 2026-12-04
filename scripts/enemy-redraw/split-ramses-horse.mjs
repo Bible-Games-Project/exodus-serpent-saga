@@ -33,12 +33,29 @@ const alpha = (x, y) => im.data[(y * W + x) * 4 + 3];
  * contour between them (hind) and the tail is kept out (x >= 103).
  * h1/f1 are the far legs (drawn first), h2/f2 the near ones.
  */
-const hindDiv = (y) => (y < 505 ? 159 - (y - 480) * 0.6 : 143);
+/**
+ * Where two legs stand apart, the divider is the middle of the widest
+ * transparent gap between them on that row, so a hoof that reaches past
+ * the other leg's column stays whole (2026-12-04: fixed straight dividers
+ * that cut the near hind hoof and the front hooves).
+ */
+function gapDiv(y, lo, hi, fallback) {
+  let best = 0, at = fallback, s = -1;
+  for (let x = lo; x <= hi + 1; x++) {
+    const clear = x <= hi && alpha(x, y) < 8;
+    if (clear && s < 0) s = x;
+    if (!clear && s >= 0) { if (x - s > best) { best = x - s; at = (s + x) / 2; } s = -1; }
+  }
+  return at;
+}
+const memo = (fn) => { const m = new Map(); return (y) => (m.has(y) ? m.get(y) : (m.set(y, fn(y)), m.get(y))); };
+const hindDiv = memo((y) => (y < 505 ? 159 - (y - 480) * 0.6 : y < 560 ? 143 : gapDiv(y, 138, 172, 143)));
+const foreDiv = memo((y) => (y < 522 ? 443.5 : gapDiv(y, 430, 470, 461)));
 const LEGS = {
-  h1: { kind: "hind", cut: 480, knee: 522, fetlock: 588, x0: (y) => hindDiv(y), x1: () => 232 },
-  h2: { kind: "hind", cut: 480, knee: 520, fetlock: 588, x0: (y) => (y < 505 ? 104 : 99), x1: (y) => hindDiv(y) },
-  f1: { kind: "fore", cut: 472, knee: 515, fetlock: 585, x0: () => 400, x1: (y) => (y < 590 ? 443 : 465) },
-  f2: { kind: "fore", cut: 472, knee: 515, fetlock: 585, x0: (y) => (y < 590 ? 444 : 459), x1: () => 515 },
+  h1: { kind: "hind", cut: 480, knee: 522, fetlock: 588, x0: (y) => hindDiv(y), x1: (y) => (y < 540 ? 232 : 260) },
+  h2: { kind: "hind", cut: 480, knee: 520, fetlock: 588, x0: (y) => (y < 505 ? 104 : y < 562 ? 99 : 90), x1: (y) => hindDiv(y) },
+  f1: { kind: "fore", cut: 472, knee: 515, fetlock: 585, x0: () => 400, x1: (y) => foreDiv(y) },
+  f2: { kind: "fore", cut: 472, knee: 515, fetlock: 585, x0: (y) => foreDiv(y), x1: () => 520 },
 };
 /** Staff arm: forearm + fist above the shoulder cut, and the staff's lower end left of the cape. */
 const ARM = { cut: 150, pivot: { x: 238, y: 150, r: 14 } };

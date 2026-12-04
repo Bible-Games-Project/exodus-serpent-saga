@@ -51,10 +51,10 @@ export const RAMSES_HORSE_GALLOP_RAD_PER_PX = gaitRadPerPx(KNIGHT_GALLOP, LEG_SC
 
 /** From split-ramses-horse.mjs. h1/f1 are the far legs, h2/f2 the near ones. */
 const LEGS = {
-  h1: { kind: "hind", hip: { x: 179.5, y: 480 }, knee: [165, 522], fetlock: [194.5, 588], seg: [[143, 466, 82, 56], [150, 509, 64, 79], [143, 570, 88, 56]] },
-  h2: { kind: "hind", hip: { x: 131.5, y: 480 }, knee: [118.5, 520], fetlock: [119, 588], seg: [[99, 466, 60, 54], [99, 505, 37, 83], [102, 573, 41, 54]] },
-  f1: { kind: "fore", hip: { x: 426.5, y: 472 }, knee: [423.5, 515], fetlock: [423.5, 585], seg: [[400, 458, 43, 57], [404, 499, 39, 86], [405, 569, 60, 58]] },
-  f2: { kind: "fore", hip: { x: 463.5, y: 472 }, knee: [461.5, 515], fetlock: [472, 585], seg: [[444, 458, 41, 57], [444, 498, 46, 87], [444, 569, 70, 56]] },
+  h1: { kind: "hind", hip: { x: 179.5, y: 480 }, knee: [165, 522], fetlock: [194.5, 588], seg: [[143, 466, 82, 56], [150, 509, 64, 79], [172, 570, 59, 50]] },
+  h2: { kind: "hind", hip: { x: 131.5, y: 480 }, knee: [118.5, 520], fetlock: [119, 588], seg: [[99, 466, 60, 54], [97, 505, 39, 83], [102, 573, 54, 54]] },
+  f1: { kind: "fore", hip: { x: 427, y: 472 }, knee: [423.5, 515], fetlock: [423.5, 585], seg: [[400, 458, 44, 57], [404, 499, 40, 86], [405, 569, 63, 58]] },
+  f2: { kind: "fore", hip: { x: 463.5, y: 472 }, knee: [461.5, 515], fetlock: [472, 585], seg: [[444, 458, 41, 57], [444, 498, 46, 87], [451, 569, 63, 57]] },
 } as const satisfies Record<string, HorseLegRig>;
 const URLS = { h1: [h1a, h1b, h1c], h2: [h2a, h2b, h2c], f1: [f1a, f1b, f1c], f2: [f2a, f2b, f2c] } as const;
 type LegId = keyof typeof LEGS;
