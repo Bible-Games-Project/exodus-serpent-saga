@@ -7,7 +7,7 @@ import { weaponDamage } from "./loadout";
 import { LIGHT_BRAWL_SECONDS } from "./equipment";
 import { WEAPON_COOLDOWN_MUL } from "./shopStats";
 import { MOSES_ATTACK, mosesGrip, mosesSwordTip } from './mosesGameArt';
-import { AXE_FREEZE_SECONDS, BRANCH_COOLDOWN, BRANCH_KNOCKBACK, BRANCH_WIND_PUSH, BRANCH_WIND_TRAVEL, BRANCH_WIND_WIDTH, DAGGER_GESTURE_SECONDS, DAGGER_RELEASE_PROGRESS, GROUND_IMPACT_DELAY, HARPOON_RELEASE_DELAY, HARPOON_RETARGET_SECONDS, HARPOON_TURN_RATE, MACE_IMPACT_RADIUS, RING_ZAP_CHANCE, SWORD_HORIZONTAL_PROGRESS, spearAttack, turnWeaponAngle } from './weaponAttack';
+import { AXE_FREEZE_SECONDS, BRANCH_COOLDOWN, BRANCH_KNOCKBACK, BRANCH_WIND_PUSH, BRANCH_WIND_TRAVEL, BRANCH_WIND_WIDTH, DAGGER_GESTURE_SECONDS, DAGGER_RELEASE_PROGRESS, GROUND_IMPACT_DELAY, HARPOON_RELEASE_DELAY, MACE_IMPACT_RADIUS, RING_ZAP_CHANCE, SWORD_HORIZONTAL_PROGRESS, spearAttack, turnWeaponAngle } from './weaponAttack';
 
 export type WeaponId = "branch" | "dagger" | "spear" | "sword" | "harpoon" | "axe" | "boomerang" | "mace" | "ring";
 
@@ -432,8 +432,16 @@ export function updateWeaponEntities(
       if (state.now >= Number(d.fireAt) && !d.fired) {
         d.fired = 1; e.ttl = 0;
         const grip = mosesGrip(p.pos.x, p.pos.y + 8, p.facing);
+        // Aimed once, on release, at the nearest foe; then it flies straight and
+        // keeps that heading (maintainer, 2026-12-04: it no longer chases).
         const target = nearestEnemyTo(state, grip, ctx.wrapDelta);
-        ctx.spawn('wpnproj', grip, 1.4, { vx: d.vx, vy: d.vy, dmg: d.dmg, pierce: d.pierce, knock: d.knock, whirlpool: d.whirlpool, art: 'harpoon', evo: d.evo, fromHand: 1, empowered: d.empowered, blessEvo: d.blessEvo, blessId: d.blessId, homing: 1, targetId: target?.id, retargetAt: state.now }, 'projectile');
+        let vx = Number(d.vx), vy = Number(d.vy);
+        if (target) {
+          const tx = ctx.wrapDelta(target.pos.x, grip.x, state.worldW), ty = ctx.wrapDelta(target.pos.y, grip.y, state.worldH);
+          const l = Math.hypot(tx, ty), sp = Math.hypot(vx, vy) || 400;
+          if (l > 0) { vx = (tx / l) * sp; vy = (ty / l) * sp; }
+        }
+        ctx.spawn('wpnproj', grip, 1.4, { vx, vy, dmg: d.dmg, pierce: d.pierce, knock: d.knock, whirlpool: d.whirlpool, art: 'harpoon', evo: d.evo, fromHand: 1, empowered: d.empowered, blessEvo: d.blessEvo, blessId: d.blessId }, 'projectile');
       }
       continue;
     }
@@ -572,7 +580,6 @@ export function updateWeaponEntities(
         if (dd < 20) { e.ttl = 0; ringZap(state, e, ctx); continue; }
       }
       if (e.kind === 'wpring' && (e.ttl ?? 0) <= dt) ringZap(state, e, ctx);
-      if (e.kind === 'wpnproj' && d.homing) steerHarpoon(state, e, dt, ctx.wrapDelta);
       e.pos.x += (d.vx as number) * dt;
       e.pos.y += (d.vy as number) * dt;
 
@@ -726,29 +733,6 @@ function nearestEnemyTo(state: GameState, from: Vec2, wrapDelta: (a: number, b: 
     if (d2 < bd) { bd = d2; best = en; }
   }
   return best;
-}
-
-/** Harpoon homing: every 0.3 s it re-reads the target's position (picking the
- * nearest unhit foe if the target is gone) and between refreshes turns smoothly
- * toward that heading, keeping its speed. */
-function steerHarpoon(state: GameState, e: Entity, dt: number, wrapDelta: (a: number, b: number, size: number) => number): void {
-  const d = e.data!;
-  const hitSet = d.hit as Set<number> | undefined;
-  if (state.now >= Number(d.retargetAt ?? 0)) {
-    d.retargetAt = state.now + HARPOON_RETARGET_SECONDS;
-    let target = state.entities.get(Number(d.targetId));
-    if (!target || target.team !== 'enemy' || target.hp <= 0 || hitSet?.has(target.id)) {
-      target = nearestEnemyTo(state, e.pos, wrapDelta, hitSet) ?? undefined;
-      d.targetId = target?.id;
-    }
-    if (target) d.aimAngle = Math.atan2(wrapDelta(target.pos.y, e.pos.y, state.worldH), wrapDelta(target.pos.x, e.pos.x, state.worldW));
-  }
-  if (d.aimAngle == null) return;
-  const speed = Math.hypot(Number(d.vx), Number(d.vy)) || 400;
-  const current = Math.atan2(Number(d.vy), Number(d.vx));
-  const delta = Math.atan2(Math.sin(Number(d.aimAngle) - current), Math.cos(Number(d.aimAngle) - current));
-  const next = current + delta * (1 - Math.exp(-HARPOON_TURN_RATE * dt));
-  d.vx = Math.cos(next) * speed; d.vy = Math.sin(next) * speed;
 }
 
 /** Gold lightning on every still-living foe this ring touched, when it vanishes. */

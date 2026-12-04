@@ -109,6 +109,8 @@ export const SOUND_EVENTS: SoundEvent[] = [
     { id: "weapon.axe.impact", label: "Axe hits the ground", prompt: "", duration: 0.7, volume: 0.7, noFiles: true },
     { id: "weapon.mace.impact", label: "Mace hits the ground", prompt: "Heavy mace slamming the ground, crushing thump with debris", duration: 0.7, volume: 0.75 },
     { id: "weapon.dagger.hit", label: "Dagger hits an enemy", prompt: "", duration: 0.5, priority: 7, group: "hit", maxVoices: 3, cooldown: 0.06, volume: 1, noFiles: true },
+    { id: "weapon.axe.hit", label: "Axe hits an enemy", prompt: "", duration: 0.5, priority: 7, group: "hit", maxVoices: 3, cooldown: 0.06, volume: 1, noFiles: true },
+    { id: "weapon.mace.hit", label: "Mace hits an enemy", prompt: "", duration: 0.5, priority: 7, group: "hit", maxVoices: 3, cooldown: 0.06, volume: 1, noFiles: true },
     { id: "weapon.harpoon.hit", label: "Harpoon hits an enemy", prompt: "", duration: 0.5, priority: 7, group: "hit", maxVoices: 3, cooldown: 0.06, volume: 1, noFiles: true },
     { id: "weapon.harpoon.whirlpool", label: "Harpoon whirlpool", prompt: "Swirling water whirlpool forming, splashing vortex", duration: 1.2, cooldown: 0.3 },
     { id: "weapon.boomerang.hit", label: "Boomerang hits an enemy", prompt: "", duration: 0.5, priority: 7, group: "hit", maxVoices: 3, cooldown: 0.06, volume: 1, noFiles: true },

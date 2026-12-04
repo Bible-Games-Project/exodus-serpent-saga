@@ -1,0 +1,94 @@
+{
+  "source": "Kenney (RPG Audio, Impact Sounds, Sci-fi Sounds)",
+  "license": "CC0 1.0 (public domain); each sound is a blend of two Kenney samples, see scripts/claude-sounds/kenney-weapons.ts",
+  "sounds": [
+    {
+      "file": "spear-hit.mp3",
+      "name": "Spear hit: piercing stab + thud",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.spear.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "sword-hit.mp3",
+      "name": "Sword hit: blade slice + light metal",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.sword.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "sword-crit.mp3",
+      "name": "Sword critical: heavy metal ring + slice",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.sword.crit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "dagger-hit.mp3",
+      "name": "Dagger hit: small metal stab",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.dagger.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "axe-hit.mp3",
+      "name": "Axe hit: chop into wood",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.axe.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "axe-impact.mp3",
+      "name": "Axe ground cut: pick into rock + thump",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.axe.impact",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "mace-hit.mp3",
+      "name": "Mace hit: heavy blow + metal",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.mace.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "mace-impact.mp3",
+      "name": "Mace ground slam: heavy thump + crunch",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.mace.impact",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "harpoon-hit.mp3",
+      "name": "Harpoon hit: sharp point thunk",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.harpoon.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "boomerang-hit.mp3",
+      "name": "Boomerang hit: wooden thwack",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.boomerang.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    },
+    {
+      "file": "ring-hit.mp3",
+      "name": "Ring hit: bright metal ping",
+      "group": "Weapons (Kenney, CC0)",
+      "action": "weapon.ring.hit",
+      "author": "Kenney",
+      "url": "https://kenney.nl/assets"
+    }
+  ]
+}

@@ -1248,7 +1248,8 @@ function applyStaffSwingHits(state: GameState, sw: Entity, _dt: number) {
   // Axe and mace also sound when they hit the ground (weapons.ts).
   if (candidates.length) {
     const wid = equippedWeapon(state).id;
-    const hitSound = wid === "spear" ? "weapon.spear.hit" : wid === "sword" ? "weapon.sword.hit" : "weapon.staff.hit";
+    // Branch keeps the staff hit; every other weapon has its own (Kenney CC0, 2026-12-04).
+    const hitSound = wid === "branch" ? "weapon.staff.hit" : `weapon.${wid}.hit`;
     snd(state, hitSound, candidates[0].en.pos);
   }
   for (const { en, px, py } of candidates) {

@@ -74,9 +74,9 @@ export const WEAPONS: EquipItem[] = [
     ev(3, "Eden's Flaming Sword", 2_500_000, "Damage 1.2", "Blade twice as long: widest reach and knockback; critical every 8 attacks and burns enemies.", { dmg: 1.2 }),
   ]),
   item("harpoon", "weapon", "Harpoon", "An ancient wooden shaft with a bronze fishing point.", [
-    ev(1, "Harpoon of the Abyss", 9_000, "Damage 0.9", "Thrown harpoon that turns to chase the nearest enemy, with moderate knockback.", { dmg: 0.9 }),
-    ev(2, "Harpoon of Primordial Waters", 650_000, "Damage 1.05", "Chasing harpoon that pierces up to 3 enemies; sometimes (20%) opens a small whirlpool.", { dmg: 1.05 }),
-    ev(3, "Harpoon of the Depths", 3_500_000, "Damage 1.2", "Chasing harpoon that pierces up to 3 enemies; sometimes (30%) opens a larger whirlpool.", { dmg: 1.2 }),
+    ev(1, "Harpoon of the Abyss", 9_000, "Damage 0.9", "Harpoon thrown straight at the nearest enemy, with moderate knockback.", { dmg: 0.9 }),
+    ev(2, "Harpoon of Primordial Waters", 650_000, "Damage 1.05", "Straight-flying harpoon that pierces up to 3 enemies; sometimes (20%) opens a small whirlpool.", { dmg: 1.05 }),
+    ev(3, "Harpoon of the Depths", 3_500_000, "Damage 1.2", "Straight-flying harpoon that pierces up to 3 enemies; sometimes (30%) opens a larger whirlpool.", { dmg: 1.2 }),
   ]),
   item("axe", "weapon", "Axe", "Cuts a long ground-level line toward the nearest enemy.", [
     ev(1, "Axe of Cain", 15_000, "Damage 1.1", "Long, narrow cutting line toward the nearest enemy that damages every enemy it crosses.", { dmg: 1.1 }),

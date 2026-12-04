@@ -27,10 +27,6 @@ export const BRANCH_WIND_TRAVEL = { start: 20, distance: 110, duration: .45 } as
 export const SWORD_CROSS_SCALE = [1, 1.3, 1.75] as const;
 /** Harpoon leaves the hand when the thrust pose is fully forward. */
 export const HARPOON_RELEASE_DELAY = .3;
-/** A flying harpoon re-reads its target's position this often and steers smoothly toward it. */
-export const HARPOON_RETARGET_SECONDS = .3;
-/** Steering rate (1/s) of the harpoon's smooth look-at between route refreshes. */
-export const HARPOON_TURN_RATE = 7;
 /** Overhand dagger throw: the hand pulls back, swings forward and lets go at this fraction. */
 export const DAGGER_RELEASE_PROGRESS = .45;
 /** Dagger throw gesture length at level I (seconds); faster levels shorten it proportionally. */

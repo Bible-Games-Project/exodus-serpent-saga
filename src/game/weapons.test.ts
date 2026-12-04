@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyBlessing, inLightCone, weaponDot, DAGGER_CADENCE, DAGGER_POISON, DAGGER_THROW, RING_BOUNCES, daggerGestureSeconds, daggerTarget, updateWeaponAim, updateWeaponEntities, weaponLaunchProgress, weaponOnCast, weaponCooldownMul, weaponIsRangedOnly, weaponKnockback, weaponReachMul } from "./weapons";
 import type { Entity, GameState, Vec2 } from "./types";
-import { BRANCH_WIND_PUSH, BRANCH_WIND_WIDTH, DAGGER_RELEASE_PROGRESS, GROUND_IMPACT_DELAY, HARPOON_RETARGET_SECONDS, MACE_IMPACT_RADIUS, SWORD_ART, SWORD_CROSS_SCALE, groundStrikeAngle, heldHarpoonVisible, impactLife, spearAttack, thrustPose, turnWeaponAngle } from './weaponAttack';
+import { BRANCH_WIND_PUSH, BRANCH_WIND_WIDTH, DAGGER_RELEASE_PROGRESS, GROUND_IMPACT_DELAY, MACE_IMPACT_RADIUS, SWORD_ART, SWORD_CROSS_SCALE, groundStrikeAngle, heldHarpoonVisible, impactLife, spearAttack, thrustPose, turnWeaponAngle } from './weaponAttack';
 import { mosesSwordTip } from './mosesGameArt';
 
 const withWeapon = (id: string, evolution: number) => ({ loadout: { weapon: { id, evolution, dmg: 1 } } }) as unknown as GameState;
@@ -260,26 +260,18 @@ test('Sword is melee only: no wind cross is spawned at any level', () => {
   }
 });
 
-test('A thrown harpoon re-reads its target every 0.3 s and turns smoothly toward it', () => {
+test('A thrown harpoon aims at the nearest foe on release, then keeps its heading', () => {
   const s = arena('harpoon'); const target = enemy(1, 1200, 1000); s.entities.set(1, target);
   const spawn = spawner(s); weaponOnCast(s, spawn);
   const ctx = { wrapDelta: (a: number, b: number) => a - b, killEnemy: () => {}, spawn };
   s.now = 10.3; updateWeaponEntities(s, .01, ctx);
   const h = [...s.entities.values()].find(e => e.kind === 'wpnproj')!;
-  assert.equal(h.data?.targetId, 1);
-  s.now += .01; updateWeaponEntities(s, .01, ctx); // first aim, taken on release
-  // The target walks well below the original line.
-  target.pos.y = 1150;
   const angleOf = () => Math.atan2(Number(h.data?.vy), Number(h.data?.vx));
-  const aim = Number(h.data?.aimAngle);
-  s.now += .01; updateWeaponEntities(s, .01, ctx);
-  assert.equal(Number(h.data?.aimAngle), aim, 'no re-aim before the 0.3 s refresh');
-  const before = angleOf();
-  s.now += HARPOON_RETARGET_SECONDS; updateWeaponEntities(s, .016, ctx);
-  const turned = angleOf();
-  assert.ok(turned > before, 'turns toward the moved target');
-  const wanted = Math.atan2(target.pos.y - h.pos.y, target.pos.x - h.pos.x);
-  assert.ok(turned < wanted, 'eases rather than snapping');
+  const start = angleOf();
+  // The target walks well below the original line: the harpoon does not follow.
+  target.pos.y = 1150;
+  for (let i = 0; i < 30; i++) { s.now += .016; updateWeaponEntities(s, .016, ctx); }
+  assert.equal(angleOf(), start);
   assert.ok(Math.abs(Math.hypot(Number(h.data?.vx), Number(h.data?.vy)) - 400) < 1e-6);
 });
 test('Branch gust pushes back each foe it crosses once, more at each level', () => {
