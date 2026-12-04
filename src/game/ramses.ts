@@ -6,6 +6,8 @@ import { snd } from "./audio/gameSound";
 import { damagePlayer } from "./bonuses";
 import { resolvePlayerDefeat } from "./playerDefeat";
 import { offscreenEnemySpawn } from "./enemySpawn";
+import { weaponMuzzle } from "./muzzles";
+import { RAMSES_CAST_WINDUP as CAST_WINDUP, RAMSES_CHARGE_REAR as CHARGE_REAR, RAMSES_HORSE_GALLOP_RAD_PER_PX, RAMSES_HORSE_WALK_RAD_PER_PX } from "./ramsesHorseArt";
 
 /**
  * Top-down tilt of the leap landing marker: the target is drawn squashed to
@@ -19,6 +21,16 @@ export const LEAP_AIR = 0.75;
 const FAR_DIST = 650;
 /** Longest single leap; farther than this he lands this far along the way and leaps again. */
 const MAX_LEAP = 1400;
+
+// ---- Phase 4: Ramses on horseback (maintainer, 2026-12-04: replaces the chariot) ----
+/** Hit area of the horse around Ramses' ground point (ellipse half-widths, world px). */
+const HORSE_HALF_W = 80, HORSE_HALF_H = 26;
+/** Spell (after CAST_WINDUP): a fan of fire orbs thrown from the staff's crook. */
+const ORB_SPEED = 250, ORB_DMG = 18, ORB_TTL = 3, ORB_SPREAD = 0.24;
+/** Charge: the horse rears (CHARGE_REAR, warning), then gallops straight through where Moses was. */
+const CHARGE_DASH = 0.8, CHARGE_SPEED = 520;
+/** Ram: the horse knocks Moses away when it touches him. */
+const RAM_DMG = 24, CHARGE_RAM_DMG = 40, RAM_PUSH = 700, CHARGE_RAM_PUSH = 800, RAM_CD = 0.9, RAM_HOLD = 0.7;
 
 /** Shortest offset across the wrapping world edge (the map repeats). */
 function wrapD(a: number, b: number, size: number): number {
@@ -58,8 +70,7 @@ export function spawnRamses(state: GameState): void {
       throneY: cy,
       leapCd: 8,
       leapUnlocked: false,   // unlocks at player level 36
-      chariot: false,        // mounts war chariot at player level 50
-      spearCd: 0,
+      mounted: false,        // rides his horse from player level 50
       smashR: 110,
       crackT: 0,
       crackSeed: 1,
@@ -147,7 +158,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       d.atkCd = 1.5;
     }
     d.leapUnlocked = lvl >= 3;
-    // Lower levels chosen mid-run: back to his throne / off the chariot.
+    // Lower levels chosen mid-run: back to his throne / off the horse.
     if (lvl === 1 && d.active && d.leapPhase !== "airborne") {
       d.active = false;
       d.seated = true;
@@ -157,17 +168,8 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       r.pos.y = d.throneY as number;
       r.facing = -1;
     }
-    if (lvl < 4 && d.chariot) {
-      d.chariot = false;
-      r.radius = 28;
-      d.contactDmg = 20;
-    }
-    if (lvl >= 4 && !d.chariot) {
-      d.chariot = true;
-      r.radius = 34;
-      d.spearCd = 2;
-      d.contactDmg = 32;
-    }
+    if (lvl < 4 && d.mounted) dismount(r);
+    if (lvl >= 4 && !d.mounted) mount(r);
   } else {
     // Activation trigger — player reaches level 18: Ramses leaves his throne.
     if (!d.active && state.level >= 18) {
@@ -183,13 +185,8 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     if (!d.leapUnlocked && state.level >= 36) {
       d.leapUnlocked = true;
     }
-    // Chariot unlocks at player level 50 — Ramses mounts a war chariot.
-    if (!d.chariot && state.level >= 50) {
-      d.chariot = true;
-      r.radius = 34;
-      d.spearCd = 2;
-      d.contactDmg = 32;
-    }
+    // Player level 50: Ramses rides his horse.
+    if (!d.mounted && state.level >= 50) mount(r);
   }
   if (!d.active) {
     return;
@@ -197,7 +194,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
 
 
   const phase = d.leapPhase as string;
-  const chariot = !!d.chariot;
+  const mounted = !!d.mounted;
 
   // ---- Ground smash ----
   // Wind-up (staff raised overhead) → smash into the ground (damage in a radius
@@ -246,37 +243,30 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     // Start a strike when close enough and off cooldown; otherwise chase.
     const cdA = ((d.atkCd as number) ?? 0) - dt;
     d.atkCd = cdA;
-    if (!chariot && dd < MELEE_RANGE && cdA <= 0) {
+    if (mounted) {
+      tickMounted(state, r, dt, dx, dy, dd, helpers);
+      if (d.chargePhase !== "idle" || (d.castT as number) > 0) return;
+    }
+    if (!mounted && dd < MELEE_RANGE && cdA <= 0) {
       d.atkPhase = "windup";
       d.atkT = 0.55;
       return;
     }
 
-    // Chase Moses. Faster and heavier when mounted on the chariot.
-    const spd = chariot ? 140 : 70;
-    if (dd > MELEE_RANGE * 0.8 || chariot) {
+    // Chase Moses (on horseback tickMounted moves him).
+    const spd = 70;
+    if (!mounted && dd > MELEE_RANGE * 0.8) {
       r.pos.x += (dx / dd) * spd * dt;
       r.pos.y += (dy / dd) * spd * dt;
       helpers.resolveObstacles(r.pos, r.radius);
       r.pos.x = wrapTo(r.pos.x, W); r.pos.y = wrapTo(r.pos.y, H);
     }
 
-    // Contact damage
-    if (dist2(r.pos, p.pos) < (r.radius + p.radius) ** 2 && !isInvuln(state)) {
-      damagePlayer(state, (chariot ? 45 : 30) * dt, false, r);
+    // Contact damage (on foot; the horse rams instead, see tickMounted)
+    if (!mounted && dist2(r.pos, p.pos) < (r.radius + p.radius) ** 2 && !isInvuln(state)) {
+      damagePlayer(state, 30 * dt, false, r);
       state.damageImpactKind = "ramses";
       resolvePlayerDefeat(state);
-    }
-
-    // Chariot: throw flaming spears at Moses.
-    if (chariot) {
-      const scd = ((d.spearCd as number) ?? 2) - dt;
-      if (scd <= 0 && dd < 520) {
-        helpers.spawnEnemyProjectile(r, { x: dx / dd, y: dy / dd }, "flamingspear", 340, 22, 1.6);
-        d.spearCd = 2.4 + Math.random() * 0.9;
-      } else {
-        d.spearCd = scd;
-      }
     }
 
     if (d.leapUnlocked) {
@@ -341,6 +331,138 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       d.leapCd = 7 + Math.random() * 3;
       d.leapDur = LEAP_AIR;
     }
+  }
+}
+
+function mount(r: Entity): void {
+  const d = r.data!;
+  d.mounted = true;
+  r.radius = 40;
+  d.contactDmg = 32;
+  d.castCd = 2;
+  d.castT = 0;
+  d.chargeCd = 4;
+  d.chargePhase = "idle";
+  d.ramCd = 0;
+}
+
+function dismount(r: Entity): void {
+  const d = r.data!;
+  d.mounted = false;
+  r.radius = 28;
+  d.contactDmg = 20;
+  d.chargePhase = "idle";
+  d.castT = 0;
+}
+
+/**
+ * Ramses on horseback, while no leap is under way: he rides after Moses (a
+ * walk when close, a gallop when far), stops to cast fire orbs from his staff,
+ * now and then rears and charges straight at him, and the horse rams Moses
+ * away whenever it touches him.
+ */
+function tickMounted(
+  state: GameState, r: Entity, dt: number, dx: number, dy: number, dd: number,
+  helpers: { resolveObstacles: (pos: Vec2, r: number) => void; spawnEnemyProjectile: (owner: Entity, dir: Vec2, kind: string, spd: number, dmg: number, ttl: number) => void },
+): void {
+  const d = r.data!;
+  const p = state.player;
+  const W = state.worldW, H = state.worldH;
+  let vx = 0, vy = 0, gallop = false;
+  const charge = (d.chargePhase as string) ?? "idle";
+  d.ramCd = Math.max(0, ((d.ramCd as number) ?? 0) - dt);
+
+  if (charge === "rear") {
+    d.chargeT = (d.chargeT as number) - dt;
+    if ((d.chargeT as number) <= 0) {
+      d.chargePhase = "dash";
+      d.chargeT = CHARGE_DASH;
+      d.chargeDir = { x: dx / dd, y: dy / dd };
+      snd(state, "boss.leap", r.pos);
+    }
+  } else if (charge === "dash") {
+    const dir = d.chargeDir as Vec2;
+    vx = dir.x * CHARGE_SPEED; vy = dir.y * CHARGE_SPEED; gallop = true;
+    r.facing = dir.x > 0 ? 1 : -1;
+    d.chargeT = (d.chargeT as number) - dt;
+    if ((d.chargeT as number) <= 0) {
+      d.chargePhase = "idle";
+      d.chargeCd = 5 + Math.random() * 2.5;
+    }
+  } else if ((d.castT as number) > 0) {
+    // Staff drawn back, light gathering at the crook: he holds still.
+    d.castT = (d.castT as number) - dt;
+    if ((d.castT as number) <= 0) {
+      d.castT = 0;
+      d.castAt = state.now;
+      d.castCd = 3 + Math.random() * 1.5;
+      castOrbs(state, r, helpers);
+    }
+  } else {
+    d.castCd = ((d.castCd as number) ?? 0) - dt;
+    d.chargeCd = ((d.chargeCd as number) ?? 0) - dt;
+    if ((d.chargeCd as number) <= 0 && dd > 160 && dd < 620) {
+      d.chargePhase = "rear";
+      d.chargeT = CHARGE_REAR;
+      snd(state, "boss.wake", r.pos);
+    } else if ((d.castCd as number) <= 0 && dd < 720) {
+      d.castT = CAST_WINDUP;
+    } else if (dd > HORSE_HALF_W * 0.6 && state.now - ((d.ramAt as number) ?? -9) > RAM_HOLD) {
+      // (After a ram the horse stops for a moment, so Moses lands clear of it.)
+      gallop = dd > 330;
+      const spd = gallop ? 150 : 85;
+      vx = (dx / dd) * spd; vy = (dy / dd) * spd;
+    }
+  }
+
+  if (vx || vy) {
+    const x0 = r.pos.x, y0 = r.pos.y;
+    r.pos.x += vx * dt; r.pos.y += vy * dt;
+    helpers.resolveObstacles(r.pos, r.radius);
+    r.pos.x = wrapTo(r.pos.x, W); r.pos.y = wrapTo(r.pos.y, H);
+    const moved = Math.hypot(wrapD(r.pos.x, x0, W), wrapD(r.pos.y, y0, H));
+    d.stride = ((d.stride as number) ?? 0) + moved * (gallop ? RAMSES_HORSE_GALLOP_RAD_PER_PX : RAMSES_HORSE_WALK_RAD_PER_PX);
+  }
+  d.moving = !!(vx || vy);
+  d.gallop = gallop;
+
+  // Ram: the horse knocks Moses away (harder during a charge).
+  const ex = wrapD(p.pos.x, r.pos.x, W), ey = wrapD(p.pos.y, r.pos.y, H);
+  const inHorse = (ex / (HORSE_HALF_W + p.radius)) ** 2 + (ey / (HORSE_HALF_H + p.radius)) ** 2 < 1;
+  if (inHorse && (d.ramCd as number) <= 0) {
+    const dashing = d.chargePhase === "dash";
+    const len = Math.hypot(ex, ey);
+    // Right under the horse (e.g. after a leap landed on him): thrown out ahead of it.
+    let nx = len > 6 ? ex / len : (r.facing === -1 ? -1 : 1), ny = len > 6 ? ey / len : 0;
+    if (dashing) {
+      // Thrown forward along the charge and out to the side he stands on.
+      const dir = d.chargeDir as Vec2;
+      nx = dir.x * 0.7 + nx * 0.5; ny = dir.y * 0.7 + ny * 0.5;
+      const n = Math.hypot(nx, ny) || 1; nx /= n; ny /= n;
+    }
+    const push = dashing ? CHARGE_RAM_PUSH : RAM_PUSH;
+    state.playerShove = { x: nx * push, y: ny * push };
+    d.ramCd = RAM_CD;
+    d.ramAt = state.now;
+    state.screenShake = Math.max(state.screenShake ?? 0, dashing ? 12 : 8);
+    snd(state, "boss.land", p.pos);
+    if (!isInvuln(state)) {
+      damagePlayer(state, dashing ? CHARGE_RAM_DMG : RAM_DMG, false, r);
+      state.damageImpactKind = "ramses";
+      resolvePlayerDefeat(state);
+    }
+  }
+}
+
+/** Three fire orbs fanned out from the staff's crook toward Moses. */
+function castOrbs(state: GameState, r: Entity, helpers: { spawnEnemyProjectile: (owner: Entity, dir: Vec2, kind: string, spd: number, dmg: number, ttl: number) => void }): void {
+  const p = state.player;
+  const tip = weaponMuzzle(r);
+  const ax = wrapD(p.pos.x, tip.x, state.worldW), ay = wrapD(p.pos.y - 22, tip.y, state.worldH);
+  const base = Math.atan2(ay, ax);
+  for (const k of [-1, 0, 1]) {
+    const a = base + k * ORB_SPREAD;
+    helpers.spawnEnemyProjectile(r, { x: Math.cos(a), y: Math.sin(a) }, "ramsesorb", ORB_SPEED, ORB_DMG, ORB_TTL);
   }
 }
 

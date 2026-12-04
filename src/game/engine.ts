@@ -364,6 +364,16 @@ export function update(state: GameState, dt: number) {
   p.pos.x = wrap(p.pos.x + p.vel.x * dt, state.worldW);
   p.pos.y = wrap(p.pos.y + p.vel.y * dt, state.worldH);
   resolveObstacles(p.pos, p.radius, state);
+  // Rammed by Ramses' horse: thrown back, sliding to a stop in ~0.3 s.
+  const shove = state.playerShove;
+  if (shove) {
+    p.pos.x = wrap(p.pos.x + shove.x * dt, state.worldW);
+    p.pos.y = wrap(p.pos.y + shove.y * dt, state.worldH);
+    resolveObstacles(p.pos, p.radius, state);
+    const k = Math.exp(-7 * dt);
+    shove.x *= k; shove.y *= k;
+    if (Math.hypot(shove.x, shove.y) < 20) state.playerShove = undefined;
+  }
   // A directional attack keeps Moses facing his target briefly (see FACE_LOCK_SECONDS).
   if (Math.abs(p.vel.x) > 5 && state.now >= (state.equipFx?.faceLockUntil ?? 0)) p.facing = p.vel.x > 0 ? 1 : -1;
   p.animT += dt * (Math.hypot(p.vel.x, p.vel.y) > 5 ? 6 : 0);
@@ -934,7 +944,7 @@ export function update(state: GameState, dt: number) {
           const owner = e.ownerId == null ? undefined : state.entities.get(e.ownerId);
           state.damageImpactKind = owner?.kind === "ramses" ? "ramses" : "normal";
           // The Sorcerer's light produces a magical smoke burst, never blood.
-          if (e.kind === "magelight") {
+          if (e.kind === "magelight" || e.kind === "ramsesorb") {
             spawnVisualHazard(state, "mageimpact", hitPt, 0.34, { seed: e.id, maxTtl: 0.34 });
           } else {
             spawnVisualHazard(state, "hitspark", hitPt, 0.18, { seed: e.id, small: 1 });
@@ -1378,6 +1388,7 @@ function projectileVisualRadius(e: Entity): number {
   switch (e.kind) {
     case "magelight": return 9;
     case "magebolt": return 9;
+    case "ramsesorb": return 11;
     default: return e.radius ?? 4;
   }
 }
@@ -1413,7 +1424,7 @@ function playerBodyHit(state: GameState, e: Entity, dt: number): Vec2 | null {
 }
 
 function spawnEnemyProjectile(state: GameState, owner: Entity, dir: Vec2, kind: string, speed: number, dmg: number, ttl: number) {
-  snd(state, kind === "flamingspear" ? "boss.spear" : owner.kind === "chariotarcher" ? "enemy.chariot.shoot" : kind === "magelight" ? "enemy.mage.cast" : kind === "spear_e" ? "enemy.spear.throw" : "enemy.arrow", owner.pos);
+  snd(state, kind === "flamingspear" ? "boss.spear" : kind === "ramsesorb" ? "enemy.mage.cast" : owner.kind === "chariotarcher" ? "enemy.chariot.shoot" : kind === "magelight" ? "enemy.mage.cast" : kind === "spear_e" ? "enemy.spear.throw" : "enemy.arrow", owner.pos);
   // Every shot leaves the weapon itself — bow string, spear tip, staff crystal —
   // never the middle of the shooter's body.
   const origin = weaponMuzzle(owner);

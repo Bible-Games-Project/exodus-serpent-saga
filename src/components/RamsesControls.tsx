@@ -4,7 +4,7 @@ const LEVELS: Array<{ level: 1 | 2 | 3 | 4; label: string }> = [
   { level: 1, label: "1 · Throne" },
   { level: 2, label: "2 · Walk + Staff" },
   { level: 3, label: "3 · Jump Attack" },
-  { level: 4, label: "4 · Chariot" },
+  { level: 4, label: "4 · Horse" },
 ];
 
 /** Test Map, during the run: turn Ramses on or off and pick his level live. */

@@ -11,7 +11,7 @@ import frogPlagueAsset from "@/assets/frog-plague.png";
 import { useEffect, useRef, useState } from "react";
 import { AARON, FLY, FROG, GEM, PALM, PYRAMID, ROCK, SOLDIER, renderSprite, type Sprite } from "./sprites";
 import { drawRamsesArt, drawRamsesSeatedArt, RAMSES_VISUAL_VERSION } from "./ramsesArt";
-import { drawRamsesChariot, ensureRamsesChariotArt } from "./ramsesChariotArt";
+import { drawRamsesHorseArt, RAMSES_CAST_RELEASE_ARM, RAMSES_CAST_WINDUP, RAMSES_CHARGE_REAR } from "./ramsesHorseArt";
 import { removeRamses } from "./ramses";
 import { drawAngel } from "./angelArt";
 import { bar as allyHpBar, barFx, healBarGlow, drawAlly, drawAllyFx, drawAllyWater } from "./allyArt";
@@ -1723,7 +1723,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
       if (!(RAMSES_VISUAL_VERSION === "new" && rm?.data?.seated && rm.data.downedUntil == null)) drawThrone(ctx, e, camX, camY);
       continue;
     }
-    if (e.kind === "arrow" || e.kind === "spear_e" || e.kind === "magebolt" || e.kind === "magelight" || e.kind === "flamingspear") { drawEnemyProjectile(ctx, e, camX, camY); continue; }
+    if (e.kind === "arrow" || e.kind === "spear_e" || e.kind === "magebolt" || e.kind === "magelight" || e.kind === "flamingspear" || e.kind === "ramsesorb") { drawEnemyProjectile(ctx, e, camX, camY); continue; }
     if (e.kind?.startsWith("bonus_")) { drawBonus(ctx, e, camX, camY, s); continue; }
     if (e.kind === "moses") { drawMagnetOrbit(ctx, s, e, e.pos.x - camX, e.pos.y - camY + 8, "back"); drawFootwearAura(ctx, s, e.pos.x - camX, e.pos.y - camY + 8, "back"); drawHelmetAura(ctx, s, e.pos.x - camX, e.pos.y - camY + 8, "back"); drawMoses(ctx, e, s, camX, camY, swingProgress, attackProgress); drawFootwearAura(ctx, s, e.pos.x - camX, e.pos.y - camY + 8, "front"); drawHelmetAura(ctx, s, e.pos.x - camX, e.pos.y - camY + 8, "front"); drawMagnetOrbit(ctx, s, e, e.pos.x - camX, e.pos.y - camY + 8, "front"); drawPoisonBubbles(ctx, e, s, camX, camY); drawMosesHpLabel(ctx, e, s, camX, camY); continue; }
     if (e.kind === "ramses") { drawRamses(ctx, e, camX, camY, s); continue; }
@@ -3796,6 +3796,45 @@ function drawRamsesPyramid(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.fillStyle = "#b8b8b8"; ctx.fillRect(bx, by, Math.round(bw * frac), 3);
 }
 
+/**
+ * Ramses on his horse: walk / gallop legs from the distance ridden, the rear
+ * before a charge, the staff drawn back while a spell gathers at its crook and
+ * thrust forward when the orbs leave, and a horse leap for his jump attack.
+ */
+function drawRamsesHorse(ctx: CanvasRenderingContext2D, e: Entity, x: number, groundY: number, flip: 1 | -1, s: GameState): boolean {
+  const d = e.data!;
+  const leap = d.leapPhase as string;
+  const charge = (d.chargePhase as string) ?? "idle";
+  let rear = 0, arm = Math.sin(s.now * 1.3) * 0.03, glow = 0;
+  let moving = !!d.moving, gallop = !!d.gallop, stride = (d.stride as number) ?? 0;
+  if (charge === "rear") {
+    const t = 1 - Math.max(0, (d.chargeT as number) / RAMSES_CHARGE_REAR);
+    rear = t < 0.75 ? Math.sin((Math.min(1, t / 0.5) * Math.PI) / 2) : 1 - ((t - 0.75) / 0.25) * 0.8;
+  }
+  if (leap === "telegraph") {
+    const t = 1 - Math.max(0, Math.min(1, (d.leapT as number) / 0.9));
+    rear = 0.55 * Math.sin((Math.min(1, t / 0.6) * Math.PI) / 2);
+    arm = -0.25 * t;
+  } else if (leap === "airborne") {
+    // Legs stretched out in the flight of the gallop.
+    moving = true; gallop = true; stride = Math.PI * 2 * 0.88; arm = -0.25;
+  } else if (leap === "land") {
+    moving = false;
+  }
+  const castT = (d.castT as number) ?? 0;
+  const since = s.now - ((d.castAt as number) ?? -9);
+  if (castT > 0) {
+    const k = 1 - castT / RAMSES_CAST_WINDUP;
+    arm = -0.35 * Math.sin((k * Math.PI) / 2);
+    glow = k;
+  } else if (since < 0.5) {
+    const t = since / 0.5;
+    arm = t < 0.2 ? -0.35 + (RAMSES_CAST_RELEASE_ARM + 0.35) * (t / 0.2) : RAMSES_CAST_RELEASE_ARM * (1 - (t - 0.2) / 0.8);
+    glow = Math.max(0, 1 - t * 1.6);
+  }
+  return drawRamsesHorseArt(ctx, { x, groundY, flip, stride, moving: moving && rear < 0.02, gallop, rear, arm, glow, time: s.now });
+}
+
 function drawRamses(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY: number, s: GameState) {
   const d = e.data!;
   const x = Math.round(e.pos.x - camX);
@@ -3809,10 +3848,10 @@ function drawRamses(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY
 
   // Pixel-art ground shadow — big; Ramses is roughly 2x a normal human. It stays
   // on the ground while he leaps, tightening as he rises and spreading on landing.
-  const chariot = !!d.chariot && !seated;
+  const mounted = !!d.mounted && !seated;
   const airT = phase === "airborne" ? 1 - Math.max(0, Math.min(1, (d.leapT as number) / ((d.leapDur as number) ?? 0.75))) : 0;
   const ramLift = phase === "airborne" ? 1 - Math.sin(airT * Math.PI) * 0.45 : phase === "land" ? 1.12 : 1;
-  drawPixelShadow(ctx, x, y + 11, chariot ? 108 : 70, {
+  drawPixelShadow(ctx, x, y + 11, mounted ? 150 : 70, {
     px: 3, alpha: 0.34, seed: 99, phase: e.animT, sway: seated ? 0 : 0.9, lift: ramLift,
   });
 
@@ -3832,71 +3871,8 @@ function drawRamses(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY
   // Draws on the same 3-screen-pixel grid used for humanoids, at 2× Moses scale.
   const RPX = 3;
 
-  // -------- Egyptian war chariot (level 50+) --------
-  // Drawn beneath Ramses so his torso rises above the cart. Simple pixel-art
-  // silhouette in Ramses' palette: gold-edged cart, spoked wheels, twin horses.
-  const newChariot = chariot && ensureRamsesChariotArt();
-  if (newChariot) {
-    drawRamsesChariot(ctx, x, y + 12 + bob, flip === -1 ? -1 : 1, e.animT * 1.6, s.now * 4);
-  } else if (chariot) {
-    const wheelR = 22;
-    const cartY = y + 8;
-    const spin = s.now * 8 * flip;
-    // Cart body — ivory panels with soft gold trim (matches Ramses' palette)
-    ctx.fillStyle = "#6b5537"; ctx.fillRect(x - 30, cartY - 18, 60, 20);
-    ctx.fillStyle = "#f6ecd6"; ctx.fillRect(x - 28, cartY - 16, 56, 14);
-    ctx.fillStyle = "#e8cf95"; ctx.fillRect(x - 28, cartY - 16, 56, 2);
-    ctx.fillStyle = "#93b3ad"; ctx.fillRect(x - 28, cartY - 8, 56, 2);
-    ctx.fillStyle = "#c78e73"; ctx.fillRect(x - 28, cartY - 4, 56, 2);
-    // Front panel emblem (sun disk)
-    ctx.fillStyle = "#e8cf95"; ctx.beginPath(); ctx.arc(x + flip * 20, cartY - 10, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#c1a468"; ctx.beginPath(); ctx.arc(x + flip * 20, cartY - 10, 2, 0, Math.PI * 2); ctx.fill();
-    // Wheels — bronze rim, spokes rotating
-    for (const wx of [x - 22, x + 22]) {
-      ctx.fillStyle = "#2b1d14"; ctx.beginPath(); ctx.arc(wx, cartY + 4, wheelR, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#c9700a"; ctx.beginPath(); ctx.arc(wx, cartY + 4, wheelR - 3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#e6c261"; ctx.beginPath(); ctx.arc(wx, cartY + 4, wheelR - 6, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#2b1d14"; ctx.lineWidth = 3;
-      for (let i = 0; i < 6; i++) {
-        const a = spin + (i / 6) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(wx, cartY + 4);
-        ctx.lineTo(wx + Math.cos(a) * (wheelR - 4), cartY + 4 + Math.sin(a) * (wheelR - 4));
-        ctx.stroke();
-      }
-      ctx.fillStyle = "#2b1d14"; ctx.beginPath(); ctx.arc(wx, cartY + 4, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#e6c261"; ctx.beginPath(); ctx.arc(wx, cartY + 4, 2, 0, Math.PI * 2); ctx.fill();
-    }
-    // Yoke pole reaching forward toward horses
-    ctx.strokeStyle = "#5a3820"; ctx.lineWidth = 4; ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(x + flip * 26, cartY - 6);
-    ctx.lineTo(x + flip * 70, cartY - 4);
-    ctx.stroke();
-    // Twin horses ahead of the cart
-    const horseX = x + flip * 78;
-    const gallop = Math.sin(s.now * 14) > 0 ? 1 : -1;
-    for (const hy of [cartY - 14, cartY + 6]) {
-      // Body
-      ctx.fillStyle = "#4a2a10"; ctx.fillRect(horseX - flip * 22, hy - 6, flip * 26, 10);
-      ctx.fillStyle = "#7a4a20"; ctx.fillRect(horseX - flip * 22, hy - 6, flip * 26, 3);
-      // Head
-      ctx.fillStyle = "#4a2a10"; ctx.fillRect(horseX, hy - 10, flip * 10, 8);
-      ctx.fillStyle = "#7a4a20"; ctx.fillRect(horseX, hy - 10, flip * 10, 2);
-      // Mane
-      ctx.fillStyle = "#2b1d14"; ctx.fillRect(horseX - flip * 3, hy - 10, flip * 3, 6);
-      // Eye
-      ctx.fillStyle = "#ffdd80"; ctx.fillRect(horseX + flip * 6, hy - 7, 2, 2);
-      // Legs (gallop)
-      ctx.fillStyle = "#2b1d14";
-      ctx.fillRect(horseX - flip * 20, hy + 4, 3, 8 + gallop * 2);
-      ctx.fillRect(horseX - flip * 10, hy + 4, 3, 8 - gallop * 2);
-      ctx.fillRect(horseX - flip * 4, hy + 4, 3, 8 + gallop * 2);
-      ctx.fillRect(horseX - flip * 14, hy + 4, 3, 8 - gallop * 2);
-      // Tail
-      ctx.fillStyle = "#2b1d14"; ctx.fillRect(horseX - flip * 24, hy - 4, flip * 2, 10);
-    }
-  }
+  // -------- Ramses on horseback (level 50+) --------
+  const horseDrawn = mounted && drawRamsesHorse(ctx, e, x, y + 12 + bob, flip === -1 ? -1 : 1, s);
 
   // Ramses uses the supplied pixel-art sprite, split into body + staff layers so
   // the staff he already holds is the one that swings during a melee strike.
@@ -3982,7 +3958,7 @@ function drawRamses(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY
   }
 
   const seatedDrawn = seated && drawRamsesSeatedArt(ctx, x, y + 14 + bob, flip === -1 ? -1 : 1, s.now);
-  if (!seatedDrawn && !newChariot) drawRamsesArt(ctx, {
+  if (!seatedDrawn && !horseDrawn) drawRamsesArt(ctx, {
     x,
     groundY: y + 10,
     flip: flip === -1 ? -1 : 1,
@@ -4005,9 +3981,11 @@ function drawRamses(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY
   // HP bar visible when active
   if (d.active) {
     const bw = 80;
-    ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x - bw / 2 - 1, y - 162 - 1, bw + 2, 6);
-    ctx.fillStyle = isAllyFoe(e) ? "#1e5a1e" : "#5a1a1a"; ctx.fillRect(x - bw / 2, y - 162, bw, 4);
-    ctx.fillStyle = "#e04030"; ctx.fillRect(x - bw / 2, y - 162, bw * Math.max(0, e.hp / e.maxHp), 4);
+    // On horseback the bar sits above the staff's crook.
+    const by = horseDrawn ? y + bob - 272 : y - 162;
+    ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x - bw / 2 - 1, by - 1, bw + 2, 6);
+    ctx.fillStyle = isAllyFoe(e) ? "#1e5a1e" : "#5a1a1a"; ctx.fillRect(x - bw / 2, by, bw, 4);
+    ctx.fillStyle = "#e04030"; ctx.fillRect(x - bw / 2, by, bw * Math.max(0, e.hp / e.maxHp), 4);
   }
 
 }
@@ -4254,6 +4232,27 @@ function drawEnemyProjectile(ctx: CanvasRenderingContext2D, e: Entity, camX: num
     ctx.strokeStyle = `rgba(200,100,255,${0.6 + Math.sin(t * 20) * 0.3})`;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.stroke();
+  } else if (e.kind === "ramsesorb") {
+    // Ramses' fire orb from his staff: a pixel ball of sun-fire with a
+    // flickering ember tail and a pulsing halo.
+    const t = e.animT;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 18);
+    halo.addColorStop(0, "rgba(255,200,90,0.75)");
+    halo.addColorStop(1, "rgba(220,40,20,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, 18 + Math.sin(t * 18) * 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    for (let i = 0; i < 6; i++) {
+      const sz = 6 - i;
+      ctx.fillStyle = i < 2 ? "#ffd166" : i < 4 ? "#ff7a1a" : "#b3201a";
+      ctx.fillRect(-10 - i * 4, -sz / 2 + Math.round(Math.sin(t * 22 + i * 1.7) * 2), sz, sz);
+    }
+    ctx.fillStyle = "#7a1410"; ctx.fillRect(-7, -5, 14, 10); ctx.fillRect(-5, -7, 10, 14);
+    ctx.fillStyle = "#e0401c"; ctx.fillRect(-6, -4, 12, 8); ctx.fillRect(-4, -6, 8, 12);
+    ctx.fillStyle = "#ffb03a"; ctx.fillRect(-4, -3, 8, 6); ctx.fillRect(-3, -4, 6, 8);
+    ctx.fillStyle = "#fff3c4"; ctx.fillRect(-1, -2, 4, 4);
   } else if (e.kind === "flamingspear") {
     // Ramses' flaming war spear (pixel-art)
     const t = e.animT;

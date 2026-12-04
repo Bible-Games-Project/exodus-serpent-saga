@@ -7,6 +7,7 @@ import { ARCHER_ART, ARCHER_MUZZLE } from "./archerArt";
 import { SPEAR_SOLDIER_ART } from "./spearSoldierArt";
 import { MAGE_ART, MAGE_STAFF_TIP } from "./mageArt";
 import { CHARIOT_ART, CHARIOT_BOW } from "./chariotArt";
+import { RAMSES_CAST_RELEASE_ARM, ramsesHorseStaffOffset } from "./ramsesHorseArt";
 
 type Muzzle = {
   /** point inside the sprite */
@@ -36,6 +37,11 @@ const MUZZLES: Record<string, Muzzle> = {
  * feet/wheels at `pos.y + 8`, matching the renderers.
  */
 export function weaponMuzzle(owner: Entity): { x: number; y: number } {
+  // Ramses on horseback: the crook of his staff at the thrust (drawn with the hooves at pos.y + 12).
+  if (owner.kind === "ramses" && owner.data?.mounted) {
+    const o = ramsesHorseStaffOffset(owner.facing === -1 ? -1 : 1, RAMSES_CAST_RELEASE_ARM);
+    return { x: owner.pos.x + o.x, y: owner.pos.y + 12 + o.y };
+  }
   const m = MUZZLES[owner.kind];
   if (!m) return { x: owner.pos.x, y: owner.pos.y - 24 };
   const flip = m.facesLeft

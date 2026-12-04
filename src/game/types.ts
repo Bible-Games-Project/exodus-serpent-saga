@@ -109,7 +109,7 @@ export type TestMapConfig = {
   ramses: boolean;
   /** Individually selected abilities; when set, exactly these are unlocked and no others are offered. */
   abilities?: Partial<Record<PlagueId, boolean>>;
-  /** 1 = throne/idle, 2 = walking + staff attack, 3 = jump attack, 4 = chariot */
+  /** 1 = throne/idle, 2 = walking + staff attack, 3 = jump attack, 4 = on horseback (staff magic, charge) */
   ramsesLevel: 1 | 2 | 3 | 4;
   /** champion id -> recruited at the start of this session */
   champions?: Record<string, boolean>;
@@ -212,6 +212,8 @@ export type GameState = {
   ramsesId?: number;
   /** Ramses waits for the first measured viewport before being placed. */
   ramsesPending?: boolean;
+  /** Push on Moses (world px/s) from Ramses' horse ramming him; fades out fast. */
+  playerShove?: { x: number; y: number };
 
   // Floating notifications (bonus pickups, plague unlocks, etc.)
   notifications?: Array<{ id: number; text: string; color: string; born: number; ttl: number }>;
