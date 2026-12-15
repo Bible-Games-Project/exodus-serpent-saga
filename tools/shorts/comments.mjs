@@ -65,8 +65,15 @@ async function list() {
   const state = loadState();
   const done = new Set(state.handled.map((h) => keyOf(h.platform, h.comment_id)));
   const since = Date.now() - MAX_AGE_DAYS * 86400e3;
-  const { body } = await get("history", { profile_username: USER, limit: 50 });
-  const posts = (body.history ?? []).filter((p) => p.success && p.platform !== "pinterest" && Date.parse(p.upload_timestamp) > since - 30 * 86400e3);
+  // Older reels still get comments: read history pages back to ~37 days.
+  const all = [];
+  for (let page = 1; page <= 6; page++) {
+    const { body } = await get("history", { profile_username: USER, limit: 50, page });
+    const h = body.history ?? [];
+    all.push(...h);
+    if (h.length < 50 || h.every((p) => Date.parse(p.upload_timestamp) < since - 30 * 86400e3)) break;
+  }
+  const posts = all.filter((p) => p.success && p.platform !== "pinterest" && Date.parse(p.upload_timestamp) > since - 30 * 86400e3);
   const out = [];
   for (const p of posts) {
     // YouTube only finds the video by id; the others by URL.
