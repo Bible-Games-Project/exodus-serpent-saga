@@ -3,6 +3,8 @@
 //   bun tools/shorts/comments.mjs list            → JSON of new comments (last 7 days, not yet handled)
 //   bun tools/shorts/comments.mjs reply file.json → posts the replies, records them in comments-state.json
 //   bun tools/shorts/comments.mjs skip file.json  → records comments decided not to answer
+//   bun tools/shorts/comments.mjs comment file.json → posts our own first comment on reels
+//     ([{ "platform", "post_id", "post_url", "message" }]), recorded in comments-state.json "started"
 //
 // file.json: [{ "platform", "comment_id", "post_id"?, "message"? }] (max 40 replies per run).
 // Replies are written by hand (by the agent), never by an AI service.
@@ -46,7 +48,7 @@ const timeOf = (c) => pick(c, "timestamp", "created_time", "created_at", "publis
 const repliesOf = (c) => { const r = pick(c, "replies", "children"); return Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : Array.isArray(r?.comments) ? r.comments : []; };
 const isOurs = (c) => {
   const a = authorOf(c).toLowerCase();
-  return !!pick(c, "is_owner", "from_owner", "is_author", "own") || (a && OUR_NAMES.some((n) => a.includes(n)));
+  return !!pick(c, "is_owner", "from_owner", "is_author", "own", "owner") || (a && OUR_NAMES.some((n) => a.includes(n)));
 };
 const OUR_NAMES = ["biblequiz.truechrist", "biblefun", USER.toLowerCase()];
 
@@ -117,8 +119,40 @@ async function record(file, reply) {
   console.log(reply ? `replied ${sent}` : `skipped ${items.length}`);
 }
 
+// Our own first comment under each reel, inviting people to write (one per post, never twice).
+async function starters(file) {
+  const items = JSON.parse(readFileSync(file, "utf8"));
+  const state = loadState();
+  state.started ??= [];
+  const done = new Set(state.started.map((s) => keyOf(s.platform, s.post_id)));
+  let sent = 0;
+  for (const it of items) {
+    if (it.platform === "pinterest" || done.has(keyOf(it.platform, it.post_id))) continue;
+    const msg = String(it.message ?? "").trim();
+    if (!msg || msg.length > 200) { console.log("bad message for", it.platform, it.post_id); continue; }
+    const payload = { platform: it.platform, user: USER, message: msg };
+    if (it.platform === "youtube" || it.platform === "tiktok") payload.post_id = it.post_id;
+    else payload.post_url = it.post_url;
+    let r, b;
+    for (let i = 0; i < 6; i++) {
+      r = await fetch(`${API}/comments/create`, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      b = await r.json().catch(() => ({}));
+      if (r.status !== 429) break;
+      await new Promise((ok) => setTimeout(ok, 15000 * (i + 1)));
+    }
+    if (!r.ok || b.success === false) { console.log("failed", it.platform, it.post_id, r.status, b.error ?? ""); continue; }
+    state.started.push({ platform: it.platform, post_id: it.post_id, at: new Date().toISOString() });
+    done.add(keyOf(it.platform, it.post_id));
+    saveState(state);
+    sent++;
+    console.log("ok", it.platform, it.post_id);
+  }
+  console.log(`commented ${sent}`);
+}
+
 const [cmd, file] = process.argv.slice(2);
 if (cmd === "list") await list();
 else if (cmd === "reply" && file) await record(file, true);
 else if (cmd === "skip" && file) await record(file, false);
-else console.log("usage: bun tools/shorts/comments.mjs list | reply file.json | skip file.json");
+else if (cmd === "comment" && file) await starters(file);
+else console.log("usage: bun tools/shorts/comments.mjs list | reply file.json | skip file.json | comment file.json");
