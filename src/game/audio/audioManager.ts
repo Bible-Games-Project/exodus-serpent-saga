@@ -53,13 +53,15 @@ export function sfxOutput(): AudioNode | null {
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+/** Music is lowered while a dialogue voice speaks. */
+let musicDuck = 1;
 
 export function applyVolumes(s: Settings = settings()) {
   if (!ac || !masterBus || !sfxBus || !musicBus || !previewBus) return;
   const t = ac.currentTime;
   masterBus.gain.setTargetAtTime(s.volume ? clamp01(s.volumeLevel / 100) : 0, t, 0.02);
   sfxBus.gain.setTargetAtTime(clamp01(s.sfxVolume / 100), t, 0.02);
-  musicBus.gain.setTargetAtTime(clamp01(s.musicVolume / 100), t, 0.02);
+  musicBus.gain.setTargetAtTime(clamp01(s.musicVolume / 100) * musicDuck, t, musicDuck < 1 ? 0.08 : 0.3);
   previewBus.gain.setTargetAtTime(clamp01(s.previewVolume / 100), t, 0.02);
 }
 
@@ -208,6 +210,52 @@ function startVoice(c: AudioContext, bus: AudioNode, buf: AudioBuffer, ev: Sound
 function stopVoice(v: Voice) {
   try { v.src.stop(); } catch { /* already stopped */ }
   dropVoice(v);
+}
+
+// ---------- dialogue voices (pharaohDialogue.ts) ----------
+let voiceLine: AudioBufferSourceNode | null = null;
+
+/** Stops the dialogue voice that is speaking, if any. */
+export function stopVoiceLine() {
+  if (voiceLine) {
+    const v = voiceLine;
+    voiceLine = null;
+    try { v.stop(); } catch { /* ended */ }
+  }
+  if (musicDuck !== 1) { musicDuck = 1; applyVolumes(); }
+}
+
+/** Loads a dialogue voice ahead of time. */
+export function preloadVoiceLine(url: string) {
+  void loadBuffer(url);
+}
+
+/**
+ * Speaks a dialogue line on the SFX bus (Settings → Effects volume) and lowers
+ * the music meanwhile. Resolves with its length in seconds, or 0 when it
+ * cannot play (sound off, file not loaded within a second): the caller then
+ * shows the subtitle for a time based on its length.
+ */
+export async function playVoiceLine(url: string): Promise<number> {
+  stopVoiceLine();
+  const s = settings();
+  if (!s.volume || s.volumeLevel <= 0 || s.sfxVolume <= 0) return 0;
+  const c = context();
+  if (!c || !sfxBus) return 0;
+  const buf = buffers.get(url) ?? await Promise.race([loadBuffer(url), new Promise<null>((r) => setTimeout(() => r(null), 1000))]);
+  if (!buf) return 0;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const g = c.createGain();
+  g.gain.value = 1;
+  src.connect(g).connect(sfxBus);
+  voiceLine = src;
+  src.onended = () => { if (voiceLine === src) { voiceLine = null; musicDuck = 1; applyVolumes(); } };
+  musicDuck = 0.4;
+  applyVolumes();
+  const lead = leadIn.get(buf) ?? 0;
+  src.start(0, lead);
+  return buf.duration - lead;
 }
 
 // ---------- preview (Sound testing menu) ----------

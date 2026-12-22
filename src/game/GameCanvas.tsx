@@ -1,5 +1,6 @@
 import { drawOffscreenIndicators } from "./offscreenIndicators";
 import { ChampionArt } from "@/components/ChampionArt";
+import { DialoguePanel } from "./DialoguePanel";
 import { preloadGameImages } from "@/lib/preloadImages";
 import { BONUS_ART, STAFF_ART, SWORD_ART } from "./uiIcons";
 import { BONUS_ICON, ICON_V2, PASSIVE_ICON, PLAGUE_ICON, iconImage } from "./iconArt";
@@ -118,6 +119,12 @@ export function viewZoom(cssW: number, cssH: number): number {
 /** Uniform scale for the bottom HUD so it never overflows narrow screens. */
 function hudScale(cssW: number, cssH: number): number {
   return Math.max(0.5, Math.min(1, Math.min(cssW / 1000, cssH / 620)));
+}
+
+/** Moses–Ramses dialogue panel, sized with the HUD. */
+function DialogueLayer({ state }: { state: GameState }) {
+  const k = useHudScale();
+  return <DialoguePanel state={state} scale={k} />;
 }
 
 function useHudScale(): number {
@@ -352,6 +359,7 @@ export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Pr
             onDismissPlague={(id) => { dismissNewPlague(s, id); setUiTick((v) => v + 1); }}
             onDismissNpc={(id) => { dismissNewNpc(s, id); setUiTick((v) => v + 1); }}
           />
+          <DialogueLayer state={s} />
           {pending && (
             <LevelUpOverlay
               state={s}

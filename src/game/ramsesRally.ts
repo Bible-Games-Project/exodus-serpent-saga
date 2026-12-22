@@ -1,5 +1,6 @@
 import type { Entity, GameState } from "./types";
 import { snd } from "./audio/gameSound";
+import { queueRallyLine } from "./pharaohDialogue";
 
 /**
  * Every RALLY_EVERY player levels Ramses rallies his army (maintainer,
@@ -64,6 +65,7 @@ export function tickRamsesRally(s: GameState, notify: (text: string, color: stri
   s.screenShake = Math.max(s.screenShake ?? 0, 6);
   snd(s, "boss.appear");
   notify("Ramses rallies his army! Foes grow stronger and faster", "#ff6a4a");
+  queueRallyLine(s, due);
 }
 
 function wrapD(a: number, b: number, size: number): number {

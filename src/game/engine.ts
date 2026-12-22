@@ -1,6 +1,7 @@
 import type { Entity, GameState, PlagueId, UpgradeChoice, Vec2 } from "./types";
 import { scatterProps } from "./props";
 import { resolveObstaclesGrid, tallObstacleAt } from "./obstacleGrid";
+import { tickDialogue } from "./pharaohDialogue";
 import { PLAGUES, PLAGUE_ORDER, unlockForced, attackCasts, MULTI_ATTACK_STAGGER, evolutionNote, plagueAreaMul } from "./plagues";
 import { angelSwordOffset, ANGEL_FADE } from "./angelArt";
 import { canRefreshRoute, markRouteRefresh, ROUTE_MIN_INTERVAL } from "./routing";
@@ -289,6 +290,7 @@ export function update(state: GameState, dt: number) {
     spawnRamses(state);
   }
   tickRamsesRally(state, (text, color) => pushNotification(state, text, color));
+  tickDialogue(state);
 
   // Cobra venom: a 5-second damage-over-time effect. Re-bites refresh the timer
   // instead of stacking, and it stops dead when the 5 seconds are up.

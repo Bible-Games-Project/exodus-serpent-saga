@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process";
 const FFMPEG = join(import.meta.dir, "reels", "node_modules", "@ffmpeg-installer", "linux-arm64", "ffmpeg");
 const ASSETS = join(import.meta.dir, "..", "src", "assets");
 
-const LOSSY: RegExp[] = [/^shop-portrait-v3-[a-z]+\.png$/, /^tile-desert\.png$/, /^shop-background\.jpg$/];
+const LOSSY: RegExp[] = [/^shop-portrait-v3-[a-z]+\.png$/, /^dialogue-[a-z]+\.png$/, /^tile-desert\.png$/, /^shop-background\.jpg$/];
 const LOSSLESS: RegExp[] = [/^shop-icon-[a-z]+-[a-z]+\.png$/, /^shop-staff-v4-[a-z]+-\d\.png$/, /^equip-[a-z]+-[a-z]+-\d(-clean)?\.png$/, /^icon-v2-[a-z-]+\.png$/];
 
 let made = 0;
