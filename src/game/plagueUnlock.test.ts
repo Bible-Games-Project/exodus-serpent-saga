@@ -1,20 +1,21 @@
-import { test, expect } from "bun:test";
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
 import { PLAGUES, unlockDeadline, unlockForced } from "./plagues";
 import { ralliesDue } from "./ramsesRally";
 
 test("serpent unlocks between levels 3 and 5, leprosy between 6 and 10", () => {
-  expect(PLAGUES.serpent.unlockLevel).toBe(3);
-  expect(unlockDeadline(PLAGUES.serpent)).toBe(5);
-  expect(PLAGUES.leprosy.unlockLevel).toBe(6);
-  expect(unlockDeadline(PLAGUES.leprosy)).toBe(10);
+  assert.equal(PLAGUES.serpent.unlockLevel, 3);
+  assert.equal(unlockDeadline(PLAGUES.serpent), 5);
+  assert.equal(PLAGUES.leprosy.unlockLevel, 6);
+  assert.equal(unlockDeadline(PLAGUES.leprosy), 10);
 });
 
 test("the unlock card is never forced early and always forced by the deadline", () => {
   const never = () => 0.999;
-  expect(unlockForced(PLAGUES.serpent, 2, () => 0)).toBe(false);
-  expect(unlockForced(PLAGUES.serpent, 3, never)).toBe(false);
-  expect(unlockForced(PLAGUES.serpent, 5, never)).toBe(true);
-  expect(unlockForced(PLAGUES.serpent, 7, never)).toBe(true);
+  assert.equal(unlockForced(PLAGUES.serpent, 2, () => 0), false);
+  assert.equal(unlockForced(PLAGUES.serpent, 3, never), false);
+  assert.equal(unlockForced(PLAGUES.serpent, 5, never), true);
+  assert.equal(unlockForced(PLAGUES.serpent, 7, never), true);
 });
 
 test("each level of the window is equally likely", () => {
@@ -25,11 +26,11 @@ test("each level of the window is equally likely", () => {
   for (let i = 0; i < 20000; i++) {
     for (let lvl = 6; lvl <= 10; lvl++) if (unlockForced(PLAGUES.leprosy, lvl, rnd)) { hits[lvl - 6]++; break; }
   }
-  for (const h of hits) expect(Math.abs(h / 20000 - 0.2)).toBeLessThan(0.02);
+  for (const h of hits) assert.ok(Math.abs(h / 20000 - 0.2) < 0.02);
 });
 
 test("Ramses rallies every 10 levels", () => {
-  expect(ralliesDue(9)).toBe(0);
-  expect(ralliesDue(10)).toBe(1);
-  expect(ralliesDue(25)).toBe(2);
+  assert.equal(ralliesDue(9), 0);
+  assert.equal(ralliesDue(10), 1);
+  assert.equal(ralliesDue(25), 2);
 });

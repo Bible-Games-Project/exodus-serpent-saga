@@ -3,6 +3,7 @@
 // the player learns the Death of the Firstborn plague.
 import type { Entity, GameState, Vec2 } from "./types";
 import { snd } from "./audio/gameSound";
+import { clearPropsNear } from "./props";
 import { damagePlayer } from "./bonuses";
 import { resolvePlayerDefeat } from "./playerDefeat";
 import { offscreenEnemySpawn } from "./enemySpawn";
@@ -99,6 +100,7 @@ export function spawnRamses(state: GameState): void {
     data: {},
   };
   state.entities.set(throne.id, throne);
+  clearPropsNear(state, thronePos, 150);
   state.obstacles?.push({ pos: thronePos, r: 40 });
 }
 
@@ -115,7 +117,7 @@ export function removeRamses(state: GameState): void {
 }
 
 // Called every frame in engine update.
-export function tickRamses(state: GameState, dt: number, helpers: { resolveObstacles: (pos: Vec2, r: number) => void; spawnEnemyProjectile: (owner: Entity, dir: Vec2, kind: string, spd: number, dmg: number, ttl: number) => void }): void {
+export function tickRamses(state: GameState, dt: number, helpers: { resolveObstacles: (pos: Vec2, r: number, mover?: Entity) => void; spawnEnemyProjectile: (owner: Entity, dir: Vec2, kind: string, spd: number, dmg: number, ttl: number) => void }): void {
   const id = state.ramsesId;
   if (id == null) return;
   const r = state.entities.get(id);
@@ -262,7 +264,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     if (!mounted && dd > MELEE_RANGE * 0.8) {
       r.pos.x += (dx / dd) * spd * dt;
       r.pos.y += (dy / dd) * spd * dt;
-      helpers.resolveObstacles(r.pos, r.radius);
+      helpers.resolveObstacles(r.pos, r.radius, r);
       r.pos.x = wrapTo(r.pos.x, W); r.pos.y = wrapTo(r.pos.y, H);
     }
 
@@ -367,7 +369,7 @@ function dismount(r: Entity): void {
  */
 function tickMounted(
   state: GameState, r: Entity, dt: number, dx: number, dy: number, dd: number,
-  helpers: { resolveObstacles: (pos: Vec2, r: number) => void; spawnEnemyProjectile: (owner: Entity, dir: Vec2, kind: string, spd: number, dmg: number, ttl: number) => void },
+  helpers: { resolveObstacles: (pos: Vec2, r: number, mover?: Entity) => void; spawnEnemyProjectile: (owner: Entity, dir: Vec2, kind: string, spd: number, dmg: number, ttl: number) => void },
 ): void {
   const d = r.data!;
   const p = state.player;
@@ -422,7 +424,7 @@ function tickMounted(
   if (vx || vy) {
     const x0 = r.pos.x, y0 = r.pos.y;
     r.pos.x += vx * dt; r.pos.y += vy * dt;
-    helpers.resolveObstacles(r.pos, r.radius);
+    helpers.resolveObstacles(r.pos, r.radius, r);
     r.pos.x = wrapTo(r.pos.x, W); r.pos.y = wrapTo(r.pos.y, H);
     const moved = Math.hypot(wrapD(r.pos.x, x0, W), wrapD(r.pos.y, y0, H));
     d.stride = ((d.stride as number) ?? 0) + moved * (gallop ? RAMSES_HORSE_GALLOP_RAD_PER_PX : RAMSES_HORSE_WALK_RAD_PER_PX);

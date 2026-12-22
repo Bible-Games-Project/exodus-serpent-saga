@@ -61,6 +61,7 @@ import { passiveRank } from "./passives";
 import { drawShepherdStaff } from "./staff";
 import { hasDevAccess } from "@/lib/devAccess";
 import { drawRallyFx, drawRamsesMorph } from "./ramsesMorphFx";
+import { drawProp, visibleProps } from "./props";
 import type { Entity, GameState, NpcId, PlagueId, UpgradeChoice } from "./types";
 import desertTileAsset from "@/assets/tile-desert.webp";
 
@@ -1652,6 +1653,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
     }
     drawList.push(e);
   }
+  visibleProps(s, cam.x, cam.y, viewW, viewH, drawList);
   if (['boomerang', 'ring', 'harpoon', 'dagger'].includes(s.loadout?.weapon.id ?? '')) {
     attackProgress = weaponLaunchProgress(s);
     swingProgress = null;
@@ -1720,6 +1722,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
     if (e.kind === "fireexplosion") { drawFireExplosionFx(ctx, e, camX, camY, s.now); continue; }
     if (e.kind === "redseawall") { drawRedSeaWallFx(ctx, e, camX, camY, s.now); continue; }
     if (e.kind === "redseaburst") { drawRedSeaBurstFx(ctx, e, camX, camY); continue; }
+    if (e.kind === "prop") { drawProp(ctx, e, camX, camY, s.now); continue; }
     if (e.kind === "throne") {
       // The v2 seated sprite already contains the throne; the empty procedural
       // throne only shows once Ramses has left it.

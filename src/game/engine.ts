@@ -1,4 +1,6 @@
 import type { Entity, GameState, PlagueId, UpgradeChoice, Vec2 } from "./types";
+import { scatterProps } from "./props";
+import { resolveObstaclesGrid } from "./obstacleGrid";
 import { PLAGUES, PLAGUE_ORDER, unlockForced, attackCasts, MULTI_ATTACK_STAGGER, evolutionNote, plagueAreaMul } from "./plagues";
 import { angelSwordOffset, ANGEL_FADE } from "./angelArt";
 import { canRefreshRoute, markRouteRefresh, ROUTE_MIN_INTERVAL } from "./routing";
@@ -164,42 +166,17 @@ export function createInitialState(test?: TestMapConfig | null): GameState {
     testMap: test ?? undefined,
   };
   state.entities.set(player.id, player);
-  const DECOR_RADIUS: Record<string, number> = { palm: 12, rock: 16, pyramid: 44 };
-  const obstacles: Array<{ pos: Vec2; r: number }> = [];
-  // The Test Map is its own environment: a sparser, more open arena so the
-  // selected enemies and attacks stay easy to read. Everything else (tiles,
-  // collision, wrapping) is the same shared system.
-  const decorCount = test ? 26 : 60;
-  for (let i = 0; i < decorCount; i++) {
-    const k = Math.random();
-    const kind = test
-      ? (k < 0.55 ? "palm" : "rock")
-      : (k < 0.6 ? "palm" : k < 0.9 ? "rock" : "pyramid");
-    let px = 0, py = 0;
-    for (let tries = 0; tries < 8; tries++) {
-      px = rand(0, worldW);
-      py = rand(0, worldH);
-      if (Math.hypot(px - player.pos.x, py - player.pos.y) > (test ? 420 : 220)) break;
-    }
-    const r = DECOR_RADIUS[kind] ?? 0;
-    const dec: Entity = {
-      id: state.nextId++,
-      pos: { x: px, y: py },
-      vel: { x: 0, y: 0 },
-      radius: 0,
-      hp: 1, maxHp: 1,
-      team: "decor",
-      facing: 1, animT: 0, born: 0,
-      kind,
-      data: { obstacleRadius: r },
-    };
-    state.entities.set(dec.id, dec);
-    if (r > 0) obstacles.push({ pos: dec.pos, r });
+  // Desert scenery (props.ts): the Test Map stays a sparser, more open arena.
+  state.obstacles = [];
+  scatterProps(state, { test: !!test });
+  if (!test) {
+    // The run opens beside the burning bush (Exodus 3:2).
+    pushNotification(state, "The bush burned with fire, yet it was not consumed. Exodus 3:2", "#ffc46a");
+    state.notifications![state.notifications!.length - 1].ttl = 4.5;
   }
   // Ramses and his throne wait for the first measured viewport so their shared
   // spawn point is guaranteed to sit beyond the actual visible camera area.
   const withRamses = test ? test.ramses : true;
-  state.obstacles = obstacles;
   state.ramsesPending = withRamses;
   if (test) applyTestMapConfig(state, test);
   else applyLoadout(state);
@@ -230,22 +207,8 @@ function applyTestMapConfig(state: GameState, test: TestMapConfig) {
 
 
 // ---------- modular obstacle collision ----------
-function resolveObstacles(pos: Vec2, radius: number, state: GameState) {
-  const obs = state.obstacles;
-  if (!obs) return;
-  for (const o of obs) {
-    const dx = pos.x - o.pos.x;
-    const dy = pos.y - o.pos.y;
-    const min = o.r + radius;
-    const d2 = dx * dx + dy * dy;
-    if (d2 < min * min && d2 > 0.0001) {
-      const d = Math.sqrt(d2);
-      pos.x = o.pos.x + (dx / d) * min;
-      pos.y = o.pos.y + (dy / d) * min;
-    } else if (d2 <= 0.0001) {
-      pos.x += min;
-    }
-  }
+function resolveObstacles(pos: Vec2, radius: number, state: GameState, mover?: Entity) {
+  resolveObstaclesGrid(pos, radius, state, mover);
 }
 
 function inViewport(state: GameState, pos: Vec2, margin = 40): boolean {
@@ -404,7 +367,7 @@ export function update(state: GameState, dt: number) {
 
   // Ramses boss AI
   tickRamses(state, dt, {
-    resolveObstacles: (pos, r) => resolveObstacles(pos, r, state),
+    resolveObstacles: (pos, r, mover) => resolveObstacles(pos, r, state, mover),
     spawnEnemyProjectile: (owner, dir, kind, spd, dmg, ttl) => spawnEnemyProjectile(state, owner, dir, kind, spd, dmg, ttl),
   });
 
@@ -683,7 +646,7 @@ export function update(state: GameState, dt: number) {
           // Stepped on Moses' footprints (footwear.ts).
           * ((e.data?.printSlowUntil as number) > state.now ? 1 - PRINT_SLOW.pct / 100 : 1)
           * ((e.data?.blindUntil as number) > state.now ? 0.3 : 1),
-        resolveObstacles: (pos, r) => resolveObstacles(pos, r, state),
+        resolveObstacles: (pos, r, mover) => resolveObstacles(pos, r, state, mover),
         spawnEnemyProjectile: (owner, dir, kind, spd, dmg, ttl) => spawnEnemyProjectile(state, owner, dir, kind, spd, dmg, ttl),
         spawnFx: (kind, pos, ttl, data) => spawnVisualHazard(state, kind, pos, ttl, data),
       });
@@ -2315,6 +2278,7 @@ function tickBonusSpawns(state: GameState, dt: number) {
         kind: `bonus_${kind}`,
         data: { bonusKind: kind },
       };
+      resolveObstacles(b.pos, b.radius + 12, state);
       state.entities.set(b.id, b);
     }
   }
@@ -2390,7 +2354,7 @@ function brawlTick(state: GameState, e: Entity, dt: number, pick?: (o: Entity) =
       e.pos.x += Number(d.knockVx) * f * dt; e.pos.y += Number(d.knockVy) * f * dt;
     } else delete d.knockUntil;
   }
-  resolveObstacles(e.pos, e.radius, state);
+  resolveObstacles(e.pos, e.radius, state, e);
   return foe;
 }
 
@@ -2419,7 +2383,7 @@ function sealedTick(state: GameState, e: Entity, dt: number): void {
     e.vel.x = vx / dist * sp; e.vel.y = vy / dist * sp;
     e.pos.x += e.vel.x * dt; e.pos.y += e.vel.y * dt;
     e.facing = vx > 0 ? 1 : -1;
-    resolveObstacles(e.pos, e.radius, state);
+    resolveObstacles(e.pos, e.radius, state, e);
   }
 }
 
@@ -2498,7 +2462,7 @@ function updateCompanion(state: GameState, e: Entity, dt: number) {
     e.vel.x = home.x * spd; e.vel.y = home.y * spd;
     e.pos.x += e.vel.x * dt; e.pos.y += e.vel.y * dt;
     faceAlly(e, home.x, state.now);
-    resolveObstacles(e.pos, e.radius, state);
+    resolveObstacles(e.pos, e.radius, state, e);
     wrapPos(state, e.pos);
     d.atkCd = Math.max(0, ((d.atkCd as number) ?? 0) - dt);
     return;
@@ -2537,7 +2501,7 @@ function updateCompanion(state: GameState, e: Entity, dt: number) {
     // (championAbilities.updateChampionAlly); they hit with his shop damage.
     d.lastDmg = staffStrikeDamage(state) * (((d.atkPct as number) ?? 100) / 100);
     allyWander(e, def, dt, true);
-    resolveObstacles(e.pos, e.radius, state);
+    resolveObstacles(e.pos, e.radius, state, e);
     wrapPos(state, e.pos);
     return;
   }
@@ -2588,7 +2552,7 @@ function updateCompanion(state: GameState, e: Entity, dt: number) {
     // No valid target until the next permitted refresh: keep moving.
     allyRetreat(e, def, dt);
   }
-  resolveObstacles(e.pos, e.radius, state);
+  resolveObstacles(e.pos, e.radius, state, e);
   wrapPos(state, e.pos);
 }
 
@@ -2621,7 +2585,7 @@ function spaceChampion(state: GameState, e: Entity, dt: number) {
   const pl = Math.hypot(px, py);
   const spd = 90 * Math.min(1, pl);
   e.pos.x += (px / pl) * spd * dt; e.pos.y += (py / pl) * spd * dt;
-  resolveObstacles(e.pos, e.radius, state);
+  resolveObstacles(e.pos, e.radius, state, e);
   wrapPos(state, e.pos);
 }
 

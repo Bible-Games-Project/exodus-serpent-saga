@@ -337,7 +337,7 @@ export function enemyTick(
   dt: number,
   helpers: {
     baseSlow: number;
-    resolveObstacles: (pos: Vec2, r: number) => void;
+    resolveObstacles: (pos: Vec2, r: number, mover?: Entity) => void;
     spawnEnemyProjectile: (owner: Entity, dir: Vec2, kind: string, speed: number, dmg: number, ttl: number) => void;
     spawnFx: (kind: string, pos: Vec2, ttl: number, data: Record<string, unknown>) => void;
   },
@@ -359,7 +359,7 @@ export function enemyTick(
     e.pos.y += vy * leprosyMul * dt;
     // Distance walked: horses drive their leg cycle from it (hooves match the ground).
     if (e.data) e.data.travel = ((e.data.travel as number) ?? 0) + Math.hypot(vx, vy) * leprosyMul * dt;
-    if (!def.ignoresObstacles) helpers.resolveObstacles(e.pos, e.radius);
+    if (!def.ignoresObstacles) helpers.resolveObstacles(e.pos, e.radius, e);
   };
 
   // Camel aura: nearby Egyptian soldiers move 10% faster for a short while.
