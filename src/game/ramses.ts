@@ -8,6 +8,7 @@ import { resolvePlayerDefeat } from "./playerDefeat";
 import { offscreenEnemySpawn } from "./enemySpawn";
 import { weaponMuzzle } from "./muzzles";
 import { RAMSES_CAST_WINDUP as CAST_WINDUP, RAMSES_CHARGE_REAR as CHARGE_REAR, RAMSES_HORSE_GALLOP_RAD_PER_PX, RAMSES_HORSE_WALK_RAD_PER_PX } from "./ramsesHorseArt";
+import { spawnRamsesMorph } from "./ramsesMorphFx";
 
 /**
  * Top-down tilt of the leap landing marker: the target is drawn squashed to
@@ -138,6 +139,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     d.downedAt = undefined;
     r.hp = r.maxHp;
     snd(state, "boss.revive", r.pos);
+    spawnRamsesMorph(state, r, "morph");
     d.atkCd = 1.5;
     d.leapCd = 5;
   }
@@ -152,6 +154,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       d.active = true;
       snd(state, "boss.appear"); snd(state, "boss.wake", r.pos);
       d.seated = false;
+      spawnRamsesMorph(state, r, "morph");
       d.leapCd = 5;
       d.atkPhase = "idle";
       d.atkT = 0;
@@ -168,14 +171,15 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       r.pos.y = d.throneY as number;
       r.facing = -1;
     }
-    if (lvl < 4 && d.mounted) dismount(r);
-    if (lvl >= 4 && !d.mounted) mount(r);
+    if (lvl < 4 && d.mounted) { dismount(r); spawnRamsesMorph(state, r, "morph"); }
+    if (lvl >= 4 && !d.mounted) { mount(r); spawnRamsesMorph(state, r, "morph"); }
   } else {
     // Activation trigger — player reaches level 18: Ramses leaves his throne.
     if (!d.active && state.level >= 18) {
       d.active = true;
       snd(state, "boss.appear"); snd(state, "boss.wake", r.pos);
       d.seated = false;
+      spawnRamsesMorph(state, r, "morph");
       d.leapCd = 5;
       d.atkPhase = "idle";
       d.atkT = 0;
@@ -186,7 +190,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       d.leapUnlocked = true;
     }
     // Player level 50: Ramses rides his horse.
-    if (!d.mounted && state.level >= 50) mount(r);
+    if (!d.mounted && state.level >= 50) { mount(r); spawnRamsesMorph(state, r, "morph"); }
   }
   if (!d.active) {
     return;

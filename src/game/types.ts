@@ -85,7 +85,9 @@ export type PlagueDef = {
   name: string;
   description: string;
   scripture?: string; // biblical reference + brief explanation
-  unlockLevel: number; // player level at which offered
+  unlockLevel: number; // first player level at which the unlock card can be offered
+  /** Last level of the unlock window: the card is guaranteed by then (default unlockLevel + 2). */
+  unlockBy?: number;
   base: PlagueLevel;
   scale: (level: number) => PlagueLevel; // infinite evolution
 };
@@ -212,6 +214,8 @@ export type GameState = {
   ramsesId?: number;
   /** Ramses waits for the first measured viewport before being placed. */
   ramsesPending?: boolean;
+  /** Rallies Ramses has called so far (ramsesRally.ts): each makes foes tougher, harder-hitting and faster. */
+  ramsesRallies?: number;
   /** Push on Moses (world px/s) from Ramses' horse ramming him; fades out fast. */
   playerShove?: { x: number; y: number };
 

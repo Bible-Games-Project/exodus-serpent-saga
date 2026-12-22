@@ -1,4 +1,5 @@
 import { wardAbsorb } from "./championAbilities";
+import { rallyDamage } from "./ramsesRally";
 // Bonus system — modular, data-driven pickups that appear randomly in the world
 // (no longer dropped by enemies). Add a new bonus by adding an entry to BONUSES.
 import type { Entity, GameState } from "./types";
@@ -143,6 +144,7 @@ export function restoreShield(s: GameState, amount: number) {
 export function damagePlayer(s: GameState, amount: number, projectile = false, src?: Entity) {
   if (!(amount > 0)) return;
   if (wardAbsorb(s, s.player, projectile)) return;
+  amount = rallyDamage(s, amount, src);
   amount = helmetModifyDamage(s, amount, projectile, src);
   if (!(amount > 0)) { snd(s, "player.helmet.block"); return; }
   (s.equipFx ??= {}).lastDamageAt = s.now;

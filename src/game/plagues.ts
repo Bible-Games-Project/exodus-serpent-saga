@@ -65,6 +65,7 @@ export const PLAGUES: Record<PlagueId, PlagueDef> = {
     scripture:
       "Exodus 7:10-12 — Aaron cast down his rod before Pharaoh, and it became a serpent. It swallowed the sorcerers' serpents whole.",
     unlockLevel: 3,
+    unlockBy: 5,
     // Snake travel speed halved again (182 → 91, +3.5/level).
     // Cooldown doubled twice (was 1.1 / 0.08, then 2.2 / 0.16 per level): serpents come half as often.
     base: { level: 1, cooldown: 4.4, dmg: 14, count: 1, speed: 91, ttl: 1.6 },
@@ -83,7 +84,8 @@ export const PLAGUES: Record<PlagueId, PlagueDef> = {
     description: "Moses' hand turns white as snow. The nearest foe is struck with leprosy: it blanches, crawls, and slowly wastes away.",
     scripture:
       "Exodus 4:6 — 'Put now thine hand into thy bosom.' And when he took it out, behold, his hand was leprous as snow. A sign of God's power given to Moses.",
-    unlockLevel: 4,
+    unlockLevel: 6,
+    unlockBy: 10,
     // Cooldown is rolled fresh between 10 and 15 seconds on every cast (engine);
     // `ttl` is how long the affliction takes to waste the target away; it shortens by 0.3s per evolution rank.
     base: { level: 1, cooldown: 12.5, dmg: 0, count: 1, speed: 0, ttl: 3.5 },
@@ -135,7 +137,7 @@ export const PLAGUES: Record<PlagueId, PlagueDef> = {
   flies: {
     id: "flies",
     name: "Plague of Flies",
-    description: "A swarm of flies circles Moses as a shield, catching and destroying incoming arrows, spears and spells. Each rank adds another fly.",
+    description: "A swarm of flies circles Moses as a shield, catching incoming arrows, spears and spells. Foes they touch are stung and slowed. Each rank adds another fly and a sharper sting.",
     scripture:
       "Exodus 8:24 — There came a grievous swarm of flies into the house of Pharaoh, and into all the land of Egypt.",
     unlockLevel: 40,
@@ -278,6 +280,21 @@ export const PLAGUES: Record<PlagueId, PlagueDef> = {
 
 // Biblical order. Only after Death of the Firstborn do the miracles appear.
 // Fire from Heaven is not unlocked on its own: it is the fire phase of Hail.
+/** Last level of a plague's unlock window. */
+export function unlockDeadline(def: PlagueDef): number {
+  return def.unlockBy ?? def.unlockLevel + 2;
+}
+/**
+ * Whether the unlock card must be one of this level-up's cards: spread evenly
+ * over the window (each remaining level is equally likely) and always once the
+ * window has passed, so the unlock never drifts far past its levels by chance.
+ */
+export function unlockForced(def: PlagueDef, level: number, rand = Math.random): boolean {
+  if (level < def.unlockLevel) return false;
+  const left = unlockDeadline(def) - level;
+  return left <= 0 || rand() < 1 / (left + 1);
+}
+
 export const PLAGUE_ORDER: PlagueId[] = [
   "staff",
   "serpent",

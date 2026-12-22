@@ -1,5 +1,5 @@
 import type { Entity, GameState, PlagueId, UpgradeChoice, Vec2 } from "./types";
-import { PLAGUES, PLAGUE_ORDER, attackCasts, MULTI_ATTACK_STAGGER, evolutionNote, plagueAreaMul } from "./plagues";
+import { PLAGUES, PLAGUE_ORDER, unlockForced, attackCasts, MULTI_ATTACK_STAGGER, evolutionNote, plagueAreaMul } from "./plagues";
 import { angelSwordOffset, ANGEL_FADE } from "./angelArt";
 import { canRefreshRoute, markRouteRefresh, ROUTE_MIN_INTERVAL } from "./routing";
 import { ALLY_POOL, ALLY_RETARGET_SECONDS, ALLY_THREAT_RADIUS, isChampionLevel, ALLY_REVIVE_SECONDS, allyDef, CHAMPION_REFERENCE_HP, type AllyDef } from "./allies";
@@ -18,6 +18,8 @@ import {
 import { findChampion } from "./shopCatalog";
 import { ENEMY_DEFS, enemyTick, makeEnemy, pickEnemyKind, KNIGHT_LANCE_DMG, knockTaken } from "./enemies";
 import { spawnRamses, tickRamses } from "./ramses";
+import { spawnRamsesMorph } from "./ramsesMorphFx";
+import { applyRallyToNewEnemy, rallySpeedMul, tickRamsesRally } from "./ramsesRally";
 import { MOSES_ART, MOSES_ATTACK, mosesStaffTip, mosesSwingAngle } from "./mosesGameArt";
 import { SOLDIER_PUNCH_DUR } from "./soldierArt";
 import { DOG_POUNCE_DUR } from "./dogArt";
@@ -257,7 +259,10 @@ function inViewport(state: GameState, pos: Vec2, margin = 40): boolean {
 
 // ---------- pixel-art blood pool builder ----------
 function makeBloodPoolCanvas(radius: number): HTMLCanvasElement {
-  const size = Math.ceil(radius * 2) + 12;
+  // Blobs reach up to 1.27 × radius from the centre (offset 0.55 + size 0.72),
+  // plus a 10 px speckled rim: the canvas must hold all of it or the pool
+  // shows straight cut edges.
+  const size = Math.ceil(radius * 2.6) + 24;
   const c = document.createElement("canvas");
   c.width = size;
   c.height = size;
@@ -320,6 +325,7 @@ export function update(state: GameState, dt: number) {
     state.ramsesPending = false;
     spawnRamses(state);
   }
+  tickRamsesRally(state, (text, color) => pushNotification(state, text, color));
 
   // Cobra venom: a 5-second damage-over-time effect. Re-bites refresh the timer
   // instead of stacking, and it stops dead when the 5 seconds are up.
@@ -672,6 +678,7 @@ export function update(state: GameState, dt: number) {
       const beforeEnemyMove = { x: e.pos.x, y: e.pos.y };
       enemyTick(state, e, targetPos, dt, {
         baseSlow: enemySlow
+          * rallySpeedMul(state)
           * ((e.data?.slowUntil as number) > state.now ? 0.5 : 1)
           // Stepped on Moses' footprints (footwear.ts).
           * ((e.data?.printSlowUntil as number) > state.now ? 1 - PRINT_SLOW.pct / 100 : 1)
@@ -1370,6 +1377,7 @@ function spawnEnemies(state: GameState, dt: number, ratePerSec: number) {
     if (!kind) return;
     const def = ENEMY_DEFS[kind];
     const e = makeEnemy(state, kind, offscreenEnemySpawn(state, def.radius * 2));
+    applyRallyToNewEnemy(state, e);
     state.entities.set(e.id, e);
   }
 }
@@ -2125,6 +2133,11 @@ function tickPillarZone(state: GameState, z: Entity, dt: number) {
 /** Enemy kinds the Plague on Livestock can harm (dogs, wolves, lions, camels, horse knights, chariots). */
 const LIVESTOCK_TARGET_KINDS = new Set(["jackal", "wolf", "lion", "camel", "spearknight", "chariotarcher"]);
 const FLY_INTERCEPT_RADIUS = 14;
+/** Radius of the flies' circle around Moses (was 58 until 2026-12-22). */
+const FLY_ORBIT_RADIUS = 72;
+/** A foe touched by a fly is stung (Flies damage) and slowed; one sting per foe per FLY_STING_GAP seconds. */
+const FLY_STING_GAP = 0.4;
+const FLY_SLOW_SECONDS = 1.2;
 const BOILS_TRAIL_SECONDS = 4;
 const BOILS_BUBBLE_SPACING = 30;
 
@@ -2154,7 +2167,7 @@ function syncOrbitFlies(state: GameState, dt: number) {
   const count = ids.length;
   if (count === 0) return;
   const orbitSpeed = 2.4;
-  const radius = 58;
+  const radius = FLY_ORBIT_RADIUS;
   const t = state.now;
   for (let i = 0; i < count; i++) {
     const e = state.entities.get(ids[i]);
@@ -2177,6 +2190,24 @@ function syncOrbitFlies(state: GameState, dt: number) {
         removeProjectile(state, pr);
         break;
       }
+    }
+  }
+  // Foes that walk into the circle are stung and slowed (one check per foe near the ring).
+  const sting = PLAGUES.flies.scale(targetCount).dmg * damageMultiplier(state) * magicMultiplier(state);
+  const reach = radius + 40;
+  for (const en of state.entities.values()) {
+    if (en.team !== "enemy" || en.hp <= 0 || en.data?.seated || isAllyFoe(en)) continue;
+    if (wrapDist2(state, en.pos, state.player.pos) > reach * reach) continue;
+    const ed = (en.data ??= {});
+    if (state.now - ((ed.flyStingAt as number) ?? -9) < FLY_STING_GAP) continue;
+    for (let i = 0; i < count; i++) {
+      const f = state.entities.get(ids[i]);
+      if (!f || wrapDist2(state, en.pos, f.pos) > (en.radius + FLY_INTERCEPT_RADIUS) ** 2) continue;
+      ed.flyStingAt = state.now;
+      ed.slowUntil = Math.max(Number(ed.slowUntil ?? 0), state.now + FLY_SLOW_SECONDS);
+      en.hp -= sting;
+      if (en.hp <= 0) killEnemy(state, en);
+      break;
     }
   }
 }
@@ -2204,6 +2235,7 @@ function killEnemy(state: GameState, e: Entity) {
     if (e.data && e.data.downedUntil == null) {
       e.hp = 0;
       snd(state, "boss.defeated");
+      spawnRamsesMorph(state, e, "death");
       e.data.downedUntil = state.now + ALLY_REVIVE_SECONDS;
       e.data.downedAt = state.now;
       e.data.leapPhase = "idle"; e.data.atkPhase = "idle";
@@ -2465,7 +2497,7 @@ function updateCompanion(state: GameState, e: Entity, dt: number) {
     const spd = def.moveSpeed * 1.6;
     e.vel.x = home.x * spd; e.vel.y = home.y * spd;
     e.pos.x += e.vel.x * dt; e.pos.y += e.vel.y * dt;
-    e.facing = home.x > 0 ? 1 : -1;
+    faceAlly(e, home.x, state.now);
     resolveObstacles(e.pos, e.radius, state);
     wrapPos(state, e.pos);
     d.atkCd = Math.max(0, ((d.atkCd as number) ?? 0) - dt);
@@ -2522,10 +2554,13 @@ function updateCompanion(state: GameState, e: Entity, dt: number) {
     const dx = wrapDelta(target.pos.x, e.pos.x, state.worldW);
     const dy = wrapDelta(target.pos.y, e.pos.y, state.worldH);
     const dd = Math.hypot(dx, dy) || 1;
-    e.facing = dx > 0 ? 1 : -1;
+    faceAlly(e, dx, state.now, 6);
     const reach = championRange(e, def) + target.radius;
     if (dd <= reach) {
       if ((d.atkCd as number) <= 0) {
+        // The blow always faces its target, whatever the turn hold says.
+        e.facing = dx > 0 ? 1 : -1;
+        d.faceAt = state.now;
         d.attackT = def.windup + def.action;
         d.attackTMax = def.windup + def.action;
         d.attackWindup = def.windup;
@@ -2547,7 +2582,7 @@ function updateCompanion(state: GameState, e: Entity, dt: number) {
       const c = (d.chaseDir as Vec2 | undefined) ?? (d.chaseDir = { x: dx / dd, y: dy / dd });
       e.vel.x = c.x * def.moveSpeed; e.vel.y = c.y * def.moveSpeed;
       e.pos.x += e.vel.x * dt; e.pos.y += e.vel.y * dt;
-      e.facing = c.x > 0 ? 1 : -1;
+      faceAlly(e, c.x, state.now);
     }
   } else {
     // No valid target until the next permitted refresh: keep moving.
@@ -2623,6 +2658,17 @@ function allyRetreatDir(state: GameState, e: Entity): Vec2 | undefined {
 }
 
 /** Between attacks: move away from threats; roam when nothing is close. */
+/** A champion turns around at most once per ALLY_TURN_HOLD and ignores tiny sideways offsets, so a foe crossing in front no longer flips the sprite several times a second. */
+const ALLY_TURN_HOLD = 0.35;
+function faceAlly(e: Entity, dx: number, now: number, deadZone = 0.15) {
+  const want = dx > 0 ? 1 : -1;
+  if (want === e.facing || Math.abs(dx) < deadZone) return;
+  const d = e.data!;
+  if (now - ((d.faceAt as number) ?? -9) < ALLY_TURN_HOLD) return;
+  e.facing = want;
+  d.faceAt = now;
+}
+
 function allyRetreat(e: Entity, def: AllyDef, dt: number) {
   const d = e.data!;
   const r = d.retreatDir as Vec2 | undefined;
@@ -2889,13 +2935,16 @@ function offerUpgrades(state: GameState) {
     });
   }
 
-  // Plague unlock (only next in biblical order). Test Map runs with an
-  // explicit ability selection never unlock anything beyond it.
+  // Plague unlock (only next in biblical order). The card is guaranteed once
+  // within its unlock window (unlockForced); otherwise it competes with the
+  // other cards. Test Map runs with an explicit ability selection never
+  // unlock anything beyond it.
+  let forcedUnlock: UpgradeChoice | null = null;
   if (!state.testMap?.abilities) for (const id of PLAGUE_ORDER) {
     if (active.has(id)) continue;
     const def = PLAGUES[id];
     if (state.level < def.unlockLevel) break;
-    choices.push({
+    const card: UpgradeChoice = {
       id: `${id}-unlock`,
       plague: id,
       title: `Unlock: ${def.name}`,
@@ -2908,7 +2957,9 @@ function offerUpgrades(state: GameState) {
         s.newPlagues.add(id);
         pushNotification(s, `Unlocked: ${def.name}`, "#c4a24a");
       },
-    });
+    };
+    if (unlockForced(def, state.level)) forcedUnlock = card;
+    else choices.push(card);
     break;
   }
 
@@ -2972,7 +3023,8 @@ function offerUpgrades(state: GameState) {
     const j = Math.floor(Math.random() * (i + 1));
     [choices[i], choices[j]] = [choices[j], choices[i]];
   }
-  const picks = choices.slice(0, Math.max(0, 3 - companion.length));
+  const picks = choices.slice(0, Math.max(0, 3 - companion.length - (forcedUnlock && companion.length < 3 ? 1 : 0)));
+  if (forcedUnlock && companion.length < 3) picks.splice(Math.floor(Math.random() * (picks.length + 1)), 0, forcedUnlock);
   picks.push(...companion);
   if (picks.length === 0) return;
   state.levelUpPending = picks;

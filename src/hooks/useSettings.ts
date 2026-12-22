@@ -18,7 +18,10 @@ export type Settings = {
 export const SETTINGS_EVENT = "exodus-survivors:settings-changed";
 
 const KEY = "exodus-survivors:settings";
-const DEFAULT: Settings = { language: "en", volume: true, volumeLevel: 70, sfxVolume: 80, musicVolume: 60, previewVolume: 80 };
+const DEFAULT: Settings = { language: "en", volume: true, volumeLevel: 70, sfxVolume: 80, musicVolume: 85, previewVolume: 80 };
+/** Music default before 2026-12-22: saved settings still on it move to the new default once. */
+const OLD_MUSIC_DEFAULT = 60;
+const MUSIC_MIGRATED_KEY = "exodus-survivors:music-default-85";
 
 
 export function loadSettings(): Settings {
@@ -26,7 +29,15 @@ export function loadSettings(): Settings {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return DEFAULT;
-    return { ...DEFAULT, ...(JSON.parse(raw) as Partial<Settings>) };
+    const s = { ...DEFAULT, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (!window.localStorage.getItem(MUSIC_MIGRATED_KEY)) {
+      window.localStorage.setItem(MUSIC_MIGRATED_KEY, "1");
+      if (s.musicVolume === OLD_MUSIC_DEFAULT) {
+        s.musicVolume = DEFAULT.musicVolume;
+        window.localStorage.setItem(KEY, JSON.stringify(s));
+      }
+    }
+    return s;
   } catch {
     return DEFAULT;
   }

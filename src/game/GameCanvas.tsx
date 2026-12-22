@@ -59,6 +59,8 @@ import { NPCS } from "./npcs";
 import { BONUSES, type BonusKind } from "./bonuses";
 import { passiveRank } from "./passives";
 import { drawShepherdStaff } from "./staff";
+import { hasDevAccess } from "@/lib/devAccess";
+import { drawRallyFx, drawRamsesMorph } from "./ramsesMorphFx";
 import type { Entity, GameState, NpcId, PlagueId, UpgradeChoice } from "./types";
 import desertTileAsset from "@/assets/tile-desert.webp";
 
@@ -182,6 +184,8 @@ export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Pr
 
   useEffect(() => {
     stateRef.current = createInitialState(testConfig ?? null);
+    // Dev hosts only: lets headless checks read and steer the running game.
+    if (hasDevAccess()) (window as unknown as { __exodusState?: GameState }).__exodusState = stateRef.current;
     preloadChosenSounds();
 
     // A new run starts with a clean renderer baseline, so the first frame is
@@ -1634,7 +1638,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
   let swingProgress: number | null = null;
   let attackProgress: number | null = null;
   for (const e of s.entities.values()) {
-    if (e.kind === "bloodpool" || e.kind === "pillarcloud" || e.kind === "pillarfire" || e.kind === "corpseflame" || e.kind === "redseatimer" || isGroundWeaponFx(e) || isGroundChampionFx(e) || e.kind === 'staffwave' || isHelmetFx(e.kind)) continue;
+    if (e.kind === "bloodpool" || e.kind === "pillarcloud" || e.kind === "pillarfire" || e.kind === "corpseflame" || e.kind === "redseatimer" || e.kind === "ramsesmorph" || e.kind === "rallywave" || e.kind === "rallymark" || isGroundWeaponFx(e) || isGroundChampionFx(e) || e.kind === 'staffwave' || isHelmetFx(e.kind)) continue;
     if (e.kind === "corpse") {
       // A dead foe: its last pose is drawn fading out (see the draw loop below).
       const snap = e.data?.snap as Entity | undefined;
@@ -1809,6 +1813,11 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
   for (const id of statues.keys()) if (!(Number(s.entities.get(id)?.data?.stoneUntil ?? 0) > s.now)) statues.delete(id);
 
 
+  // Ramses' transformation / fall effects cover him and everyone near.
+  for (const e of s.entities.values()) {
+    if (e.kind === "ramsesmorph") drawRamsesMorph(ctx, e, camX, camY);
+    else if (e.kind === "rallywave" || e.kind === "rallymark") drawRallyFx(ctx, e, s, camX, camY);
+  }
   // Primordial Waters wave rolls over everyone, one layer above the NPCs.
   for (const e of s.entities.values()) if (e.kind === 'staffwave') drawWeaponEntity(ctx, e, s, camX, camY);
   // Helmet effects (blocked blows, seals, healing) and the seal over sealed foes.
