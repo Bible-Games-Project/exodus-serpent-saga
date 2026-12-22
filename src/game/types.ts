@@ -177,7 +177,8 @@ export type GameState = {
 
   // Modular obstacle collision system — static decor with collision radius.
   // Populated once at world init; movement code resolves against this list.
-  obstacles?: Array<{ pos: Vec2; r: number }>;
+  /** `tall`: walls, pillars and statues also stop enemy arrows and spears. */
+  obstacles?: Array<{ pos: Vec2; r: number; tall?: boolean }>;
   /** Desert scenery (props.ts): not entities; solid ones also add circles to `obstacles`. */
   props?: import("./props").Prop[];
 

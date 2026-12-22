@@ -31,6 +31,8 @@ type PoseArt = {
   LEG_TOP: number;
   /** column between the two legs */
   LEG_SPLIT: number;
+  /** rows of the staff layer hidden by the fist (cut out); refilled when the staff slides up */
+  STAFF_GAP?: { top: number; rows: number; dx: number };
 };
 
 // Sprites are 158 px tall = 2x Moses' on-screen height, drawn 1:1.
@@ -41,7 +43,7 @@ export const RAMSES_ART: { PX: number; H: number; quiet: PoseArt; move: PoseArt 
   move: { W: 90, H: 158, CX: 32, HAND: { x: 75.5, y: 70 }, WAIST: 72, LEG_TOP: 128, LEG_SPLIT: 36 },
 };
 
-const WALK_V2: PoseArt = { W: 89, H: 158, CX: 37, HAND: { x: 77.9, y: 64.7 }, WAIST: 70, LEG_TOP: 140, LEG_SPLIT: 39 };
+const WALK_V2: PoseArt = { W: 89, H: 158, CX: 37, HAND: { x: 77.9, y: 64.7 }, WAIST: 70, LEG_TOP: 140, LEG_SPLIT: 39, STAFF_GAP: { top: 60, rows: 11, dx: 1 } };
 /** v2 seated sprite (Ramses + throne), drawn 1:1 with its base on the ground. */
 export const RAMSES_SEATED_V2 = { W: 121, H: 184, CX: 61 } as const;
 
@@ -102,7 +104,7 @@ export type RamsesPose = {
   bob: number;
   /** staff rotation in radians around the hand; 0 keeps the original pose */
   staffAngle: number;
-  /** vertical raise of fist + staff in sprite px (raise-and-slam attack) */
+  /** how far the staff slides up through the still fist, in sprite px (raise-and-slam attack) */
   staffLift?: number;
 };
 
@@ -145,6 +147,11 @@ export function drawRamsesArt(ctx: CanvasRenderingContext2D, pose: RamsesPose): 
   if (pose.staffAngle) ctx.rotate(pose.staffAngle);
   ctx.translate(-HAND.x, -HAND.y);
   ctx.drawImage(L.staff, 0, -staffUp, W, H);
+  // The fist stays put and the staff slides up through it (maintainer,
+  // 2026-12-22): the shaft rows cut out under the fist would show as a gap
+  // above it, so they are filled with the shaft just below the gap.
+  const gap = A.STAFF_GAP;
+  if (staffUp > 0 && gap) ctx.drawImage(L.staff, 0, gap.top + gap.rows, W, gap.rows, gap.dx, gap.top - staffUp, W, gap.rows);
   ctx.restore();
 
   // ---- legs ----
@@ -169,27 +176,7 @@ export function drawRamsesArt(ctx: CanvasRenderingContext2D, pose: RamsesPose): 
   // ---- torso / head / arms ----
   ctx.save();
   upper();
-  if (staffUp > 0) {
-    // Raised arm: the forearm + fist column is cut out of the torso and drawn
-    // raised, so the fist exists only once (no duplicate hand left behind).
-    const ax = Math.round(HAND.x - 7), aw = 14;
-    const top = Math.round(HAND.y - 22), bot = Math.round(HAND.y + 7);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, WAIST + 1);
-    ctx.rect(ax + aw, top, -aw, bot - top);
-    ctx.clip("evenodd");
-    ctx.drawImage(L.body, 0, 0, W, WAIST + 1, 0, 0, W, WAIST + 1);
-    ctx.restore();
-    // Forearm stretched from its elbow end up to the raised fist, then the fist.
-    const armTop = bot - staffUp; // just under the raised fist
-    const armBot = bot - 9; // original forearm end, still joined to the elbow
-    if (armBot > armTop) ctx.drawImage(L.body, ax, top, aw, bot - 9 - top, ax, armTop, aw, armBot - armTop);
-    else ctx.drawImage(L.body, ax, top, aw, bot - 9 - top, ax, top - staffUp, aw, bot - 9 - top);
-    ctx.drawImage(L.body, ax, bot - 9, aw, 9, ax, bot - 9 - staffUp, aw, 9);
-  } else {
-    ctx.drawImage(L.body, 0, 0, W, WAIST + 1, 0, 0, W, WAIST + 1);
-  }
+  ctx.drawImage(L.body, 0, 0, W, WAIST + 1, 0, 0, W, WAIST + 1);
   ctx.restore();
 
   ctx.restore();

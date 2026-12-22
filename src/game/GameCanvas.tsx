@@ -3889,8 +3889,8 @@ function drawRamses(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY
   // Ramses uses the supplied pixel-art sprite, split into body + staff layers so
   // the staff he already holds is the one that swings during a melee strike.
   const atk = (d.atkPhase as string) ?? "idle";
-  // Vertical raise-and-slam: the staff stays upright and travels straight up
-  // overhead with the fist, holds, then drives straight down into the sand.
+  // Vertical raise-and-slam: the fist stays put while the staff slides straight up
+  // through it, holds, then drives straight down into the sand.
   let staffLift = 0;
   if (atk === "windup") {
     const t = 1 - Math.max(0, Math.min(1, (d.atkT as number) / 0.55));
