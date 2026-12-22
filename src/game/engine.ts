@@ -2953,8 +2953,9 @@ function offerUpgrades(state: GameState) {
 
   // Champion — a summoning opportunity opens every 15 levels (isChampionLevel)
   // and persists until a champion is recruited. In a normal run the player
-  // chooses manually among the champions they own in the shop; owning none
-  // leaves the opportunity untouched. The Test Map keeps the random pick.
+  // chooses among ALL the champions they own in the shop and haven't summoned
+  // yet (maintainer, 2026-12-22: not just the first three); owning none leaves
+  // the opportunity untouched. The Test Map keeps the random pick.
   let companion: UpgradeChoice[] = [];
   if (isChampionLevel(state.level)) state.championOfferPending = true;
   if (state.championOfferPending) {
@@ -2978,7 +2979,7 @@ function offerUpgrades(state: GameState) {
       const owned = summonableChampions()
         .map((c) => c.id as import("./types").NpcId)
         .filter((id) => ALLY_POOL.includes(id) && !state.npcs.has(id));
-      companion = owned.slice(0, 3).map((npcId) => {
+      companion = owned.map((npcId) => {
         const def = allyDef(npcId)!;
         return {
           id: `npc-${npcId}-${state.level}`,

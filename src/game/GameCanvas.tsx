@@ -1,4 +1,5 @@
 import { drawOffscreenIndicators } from "./offscreenIndicators";
+import { ChampionArt } from "@/components/ChampionArt";
 import { preloadGameImages } from "@/lib/preloadImages";
 import { BONUS_ART, STAFF_ART, SWORD_ART } from "./uiIcons";
 import { BONUS_ICON, ICON_V2, PASSIVE_ICON, PLAGUE_ICON, iconImage } from "./iconArt";
@@ -1476,6 +1477,36 @@ function LevelUpStats({ state }: { state: GameState }) {
   );
 }
 
+/** Summon a champion: every owned champion not yet in the run, as face tiles (wraps, scrolls if many). */
+function ChampionPickOverlay({ choices, onPick }: { choices: UpgradeChoice[]; onPick: (c: UpgradeChoice) => void }) {
+  return (
+    <div className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-[rgba(30,18,8,0.72)] p-2 sm:p-4">
+      <div className="pixel-panel flex max-h-full w-auto max-w-[95vw] flex-col bg-[#FEEFBE] p-3 sm:p-5" style={{ boxShadow: "0 6px 0 0 rgba(58,36,18,0.75)" }}>
+        <h2 className="font-display text-center text-[clamp(0.95rem,3.2vh,1.5rem)] uppercase leading-tight tracking-[0.12em] text-[#4a2c10]">Level Up!</h2>
+        <p className="font-pixel mb-2 text-center text-[clamp(0.65rem,1.8vh,0.85rem)] uppercase tracking-[0.22em] text-[#8a5a2c] sm:mb-4">Summon a champion</p>
+        <div className="grid min-h-0 grid-cols-2 gap-2 overflow-y-auto p-1 sm:grid-cols-4 sm:gap-3">
+          {choices.map((c) => (
+            <button
+              key={c.id}
+              data-sfx="none"
+              data-sfx-hover="none"
+              onClick={() => onPick(c)}
+              className="pixel-panel-sm flex w-full items-center gap-2 bg-[#f6e2ad] p-2 text-left transition-transform duration-100 hover:-translate-y-0.5 hover:bg-[#f0d795] sm:w-[12.5rem]"
+              style={{ boxShadow: "0 4px 0 0 rgba(58,36,18,0.6)" }}
+            >
+              <ChampionArt id={c.npc} face size={52} alt="" />
+              <div className="min-w-0">
+                <div className="font-display text-[0.7rem] uppercase leading-tight tracking-[0.08em] text-[#7a3d16]">{c.title.replace(/^Champion:\s*/, "")}</div>
+                <div className="font-pixel line-clamp-2 text-[0.64rem] leading-snug text-[#5c3a18]">{c.description}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LevelUpOverlay({ state, choices, onPick }: { state: GameState; choices: UpgradeChoice[]; onPick: (c: UpgradeChoice) => void }) {
   // Pixel-art panel language: stepped corners, hard borders, no radii.
   // Three compact, vertically centred cards — one row on desktop, one column
@@ -1484,6 +1515,9 @@ function LevelUpOverlay({ state, choices, onPick }: { state: GameState; choices:
   // game (icon + title + long description + scripture), so the popup never
   // resizes between level ups.
   const CARD = "w-full sm:w-[13.5rem] h-[8.5rem] sm:h-[17.5rem]";
+  // A champion opportunity lists every owned champion as a compact tile.
+  const champs = choices.filter((c) => c.isCompanion && c.npc);
+  if (champs.length > 1) return <ChampionPickOverlay choices={champs} onPick={onPick} />;
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden bg-[rgba(30,18,8,0.72)] p-2 sm:p-4">
       <div
