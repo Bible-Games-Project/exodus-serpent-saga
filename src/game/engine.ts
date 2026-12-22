@@ -1,6 +1,6 @@
 import type { Entity, GameState, PlagueId, UpgradeChoice, Vec2 } from "./types";
 import { scatterProps } from "./props";
-import { resolveObstaclesGrid } from "./obstacleGrid";
+import { resolveObstaclesGrid, tallObstacleAt } from "./obstacleGrid";
 import { PLAGUES, PLAGUE_ORDER, unlockForced, attackCasts, MULTI_ATTACK_STAGGER, evolutionNote, plagueAreaMul } from "./plagues";
 import { angelSwordOffset, ANGEL_FADE } from "./angelArt";
 import { canRefreshRoute, markRouteRefresh, ROUTE_MIN_INTERVAL } from "./routing";
@@ -890,6 +890,15 @@ export function update(state: GameState, dt: number) {
         e.pos.y += e.vel.y * dt;
       }
 
+      // Walls, pillars and statues stop enemy arrows and spears (maintainer,
+      // 2026-12-22); magic orbs fly over them.
+      if (e.data?.enemyOwned && SHOT_BLOCKED_KINDS.has(e.kind) && tallObstacleAt(e.pos, 2, state)) {
+        spawnVisualHazard(state, "hitspark", e.pos, 0.18, { seed: e.id, small: 1 });
+        spawnVisualHazard(state, "deathpuff", e.pos, 0.3, { variant: e.id % 6, seed: e.id, scale: 0.4 });
+        removeProjectile(state, e);
+        continue;
+      }
+
       if (e.kind === "serpent") {
         const vw = state.viewport?.w ?? 800;
         const vh = state.viewport?.h ?? 600;
@@ -1475,6 +1484,9 @@ function tickLeprosy(state: GameState, en: Entity, dt: number): boolean {
   }
   return false;
 }
+
+/** Enemy projectiles that tall props stop (arrows and spears, not magic). */
+const SHOT_BLOCKED_KINDS = new Set(["arrow", "spear_e", "flamingspear"]);
 
 function removeProjectile(state: GameState, projectile: Entity): void {
   state.entities.delete(projectile.id);

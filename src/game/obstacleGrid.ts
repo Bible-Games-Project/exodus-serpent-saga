@@ -115,3 +115,30 @@ function pushOut(g: Grid, pos: Vec2, radius: number, W: number, H: number, slide
   }
   return { moved, pen, nx, ny };
 }
+
+/**
+ * The tall obstacle (wall, pillar, statue: `tall` on the obstacle) a projectile
+ * at `pos` is touching, if any — enemy arrows and spears stop on them.
+ */
+export function tallObstacleAt(pos: Vec2, radius: number, state: GameState): (Obstacle & { tall?: boolean }) | null {
+  const g = grid(state);
+  if (!g) return null;
+  const W = state.worldW, H = state.worldH;
+  const gx = Math.floor(pos.x / CELL), gy = Math.floor(pos.y / CELL);
+  for (let j = -1; j <= 1; j++) {
+    const row = (((gy + j) % g.rows) + g.rows) % g.rows;
+    for (let i = -1; i <= 1; i++) {
+      const cell = g.cells[row * g.cols + ((((gx + i) % g.cols) + g.cols) % g.cols)];
+      for (let k = 0; k < cell.length; k++) {
+        const o = cell[k] as Obstacle & { tall?: boolean };
+        if (!o.tall) continue;
+        let dx = pos.x - o.pos.x, dy = pos.y - o.pos.y;
+        dx -= Math.round(dx / W) * W;
+        dy -= Math.round(dy / H) * H;
+        const min = o.r + radius;
+        if (dx * dx + dy * dy < min * min) return o;
+      }
+    }
+  }
+  return null;
+}

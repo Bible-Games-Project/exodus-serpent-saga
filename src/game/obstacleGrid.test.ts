@@ -1,9 +1,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveObstaclesGrid } from "./obstacleGrid";
+import { resolveObstaclesGrid, tallObstacleAt } from "./obstacleGrid";
 import type { GameState } from "./types";
 
-const world = (obstacles: Array<{ pos: { x: number; y: number }; r: number }>) =>
+const world = (obstacles: Array<{ pos: { x: number; y: number }; r: number; tall?: boolean }>) =>
   ({ worldW: 8192, worldH: 8192, obstacles } as unknown as GameState);
 
 /** A foe walking straight at its target, as enemies do, until it arrives or gives up. */
@@ -48,5 +48,15 @@ describe("obstacle collision", () => {
     const p = { x: 5, y: 4000 };
     resolveObstaclesGrid(p, 10, s);
     assert.ok(p.x >= 8180 + 40 - 8192 - 0.01);
+  });
+});
+
+describe("projectiles and tall props", () => {
+  test("only tall obstacles stop shots, also across the world seam", () => {
+    const s = world([{ pos: { x: 500, y: 500 }, r: 13, tall: true }, { pos: { x: 900, y: 500 }, r: 20 }, { pos: { x: 8190, y: 40 }, r: 13, tall: true }]);
+    assert.ok(tallObstacleAt({ x: 510, y: 505 }, 2, s));
+    assert.equal(tallObstacleAt({ x: 540, y: 500 }, 2, s), null);
+    assert.equal(tallObstacleAt({ x: 900, y: 500 }, 2, s), null, "a boulder lets the arrow fly over");
+    assert.ok(tallObstacleAt({ x: 4, y: 40 }, 2, s));
   });
 });
