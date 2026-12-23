@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Voices — Exodus Survivors</title>
+<style>
+  body { margin: 0; padding: 24px 16px 48px; font-family: system-ui, sans-serif; background: #2a1a0c; color: #fdeec4; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p { margin: 0 0 14px; color: #d9c08a; font-size: 14px; max-width: 980px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; max-width: 980px; }
+  button { display: flex; align-items: center; gap: 12px; padding: 14px; border: 2px solid #6b4520; border-radius: 8px; background: #fdeec4; color: #3a2412; font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+  button:hover { background: #f5d88e; }
+  button.on { background: #e9c168; border-color: #3a2412; }
+  b { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; border-radius: 50%; background: #3a2412; color: #fdeec4; font-size: 15px; }
+  h2 { font-size: 17px; margin: 30px 0 6px; color: #f3d28c; }
+</style>
+</head>
+<body>
+<h1>Choose the voices</h1>
+<p>Tap a button to hear it. Ten voices for each character, all saying the same line. Tell the Build chat your pick, for example “Moses C, Ramses A, God E”.</p>
+<h2>Moses</h2>
+<p>“Who am I, that I should go to Pharaoh and bring the Israelites out of Egypt?” (Exodus 3:11)</p>
+<div class="grid">
+<button data-src="voices/moses-1.mp3"><b>A</b><span>Michael Moody (now in the game)</span></button>
+<button data-src="voices/moses-2.mp3"><b>B</b><span>Joe Davis</span></button>
+<button data-src="voices/moses-3.mp3"><b>C</b><span>Bill</span></button>
+<button data-src="voices/moses-4.mp3"><b>D</b><span>Grandpa Spuds Oxley</span></button>
+<button data-src="voices/moses-5.mp3"><b>E</b><span>Lawrence</span></button>
+<button data-src="voices/moses-6.mp3"><b>F</b><span>Sully</span></button>
+<button data-src="voices/moses-7.mp3"><b>G</b><span>Wyatt</span></button>
+<button data-src="voices/moses-8.mp3"><b>H</b><span>Joseph Ortman</span></button>
+<button data-src="voices/moses-9.mp3"><b>I</b><span>The Pharaoh – Old Storyteller</span></button>
+<button data-src="voices/moses-10.mp3"><b>J</b><span>Don</span></button>
+</div>
+<h2>Ramses</h2>
+<p>“Who is the LORD that I should obey His voice and let Israel go? I do not know the LORD, and I will not let Israel go.” (Exodus 5:2)</p>
+<div class="grid">
+<button data-src="voices/ramses-1.mp3"><b>A</b><span>Adam – Dominant (now in the game)</span></button>
+<button data-src="voices/ramses-2.mp3"><b>B</b><span>Adam – Brooding</span></button>
+<button data-src="voices/ramses-3.mp3"><b>C</b><span>Harry – Fierce Warrior</span></button>
+<button data-src="voices/ramses-4.mp3"><b>D</b><span>Brady J – Suspense</span></button>
+<button data-src="voices/ramses-5.mp3"><b>E</b><span>Chuck Miller</span></button>
+<button data-src="voices/ramses-6.mp3"><b>F</b><span>Cole – Gritty</span></button>
+<button data-src="voices/ramses-7.mp3"><b>G</b><span>W. Clint Oxley</span></button>
+<button data-src="voices/ramses-8.mp3"><b>H</b><span>James – Husky</span></button>
+<button data-src="voices/ramses-9.mp3"><b>I</b><span>Callum</span></button>
+<button data-src="voices/ramses-10.mp3"><b>J</b><span>Rob – Natural Authority</span></button>
+</div>
+<h2>God (intro, from the burning bush)</h2>
+<p>“Do not come any closer. Take off your sandals, for the place where you are standing is holy ground.” … “I AM WHO I AM.” (Exodus 3:5, 3:14) — with a soft echo, as it will sound in the game.</p>
+<div class="grid">
+<button data-src="voices/god-1.mp3"><b>A</b><span>Brian – Deep, Resonant</span></button>
+<button data-src="voices/god-2.mp3"><b>B</b><span>Declan Sage</span></button>
+<button data-src="voices/god-3.mp3"><b>C</b><span>George</span></button>
+<button data-src="voices/god-4.mp3"><b>D</b><span>Daniel</span></button>
+<button data-src="voices/god-5.mp3"><b>E</b><span>Milo – Calm</span></button>
+<button data-src="voices/god-6.mp3"><b>F</b><span>Jon – Warm</span></button>
+<button data-src="voices/god-7.mp3"><b>G</b><span>Michael C. Vincent</span></button>
+<button data-src="voices/god-8.mp3"><b>H</b><span>Eric – Smooth</span></button>
+<button data-src="voices/god-9.mp3"><b>I</b><span>W. Storytime Oxley</span></button>
+<button data-src="voices/god-10.mp3"><b>J</b><span>Roger – Resonant</span></button>
+</div>
+<script>
+let cur = null, on = null;
+document.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+  if (cur) { cur.pause(); on && on.classList.remove("on"); }
+  if (on === b) { cur = on = null; return; }
+  cur = new Audio(b.dataset.src); on = b; b.classList.add("on");
+  cur.onended = () => { b.classList.remove("on"); if (on === b) on = null; };
+  cur.play();
+}));
+</script>
+</body>
+</html>
