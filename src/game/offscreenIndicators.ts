@@ -32,7 +32,7 @@ function championFace(e: Entity, dead: boolean, color: Record<string, string>) {
   const image = url ? loaded(url) : null;
   if (!image) return null;
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = CHAMPION_FACE;
-  const ctx = canvas.getContext('2d'); if (!ctx) return null;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }); if (!ctx) return null;
   const crop = championFaceCrop(e.kind), w = image.naturalWidth, h = image.naturalHeight;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(image, crop.x * w, crop.y * h, crop.w * w, crop.w * h, 0, 0, CHAMPION_FACE, CHAMPION_FACE);
