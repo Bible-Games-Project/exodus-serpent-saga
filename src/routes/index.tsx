@@ -5,7 +5,7 @@ import { ScreenFadeIn } from "@/components/ScreenFadeIn";
 import { hasDevAccess } from "@/lib/devAccess";
 import { GameSettingsDialog } from "@/components/GameSettingsDialog";
 import { PixelIcon, GEAR_ART } from "@/components/PixelIcon";
-import cover from "@/assets/Fondo_Pantalla_Main_Menu.png";
+import cover from "@/assets/home-cover.webp";
 import { HomeWaves } from "@/components/HomeWaves";
 
 export const Route = createFileRoute("/")({
@@ -30,26 +30,19 @@ export const Route = createFileRoute("/")({
   component: MainMenu,
 });
 
-function PixelLink({
-  to,
-  children,
-  variant = "ghost",
-}: {
-  to: string;
-  children: React.ReactNode;
-  variant?: "primary" | "ghost";
-}) {
+/**
+ * The menu buttons are painted on the cover (home-cover.webp); these are the
+ * invisible click areas over them, placed in the picture's 1920x1080 pixels.
+ */
+function CoverHotspot({ to, label, x, y, w, h }: { to: string; label: string; x: number; y: number; w: number; h: number }) {
   return (
     <Link
       to={to}
-      className={[
-        "pixel-btn pixel-btn-press font-display text-center uppercase",
-        variant === "primary"
-          ? "cover-button cover-button-primary"
-          : "cover-button",
-      ].join(" ")}
+      aria-label={label}
+      className="cover-hot"
+      style={{ "--hx": x / 1920, "--hy": y / 1080, "--hw": w / 1920, "--hh": h / 1080 } as React.CSSProperties}
     >
-      {children}
+      <span className="sr-only">{label}</span>
     </Link>
   );
 }
@@ -95,12 +88,10 @@ function MainMenu() {
       <img src={cover} alt="Exodus Survivors — Moses parts the sea" width={1920} height={1080} className="cover-bg" />
       <HomeWaves src={cover} />
       <ScreenFadeIn />
-      <nav aria-label="Main menu" className="cover-menu">
-        <div className="cover-play"><PixelLink to="/shop" variant="primary">Play</PixelLink></div>
-        <div className="cover-row">
-          <PixelLink to="/leaderboard">Leaderboard</PixelLink>
-          <PixelLink to="/more-games">More Games</PixelLink>
-        </div>
+      <nav aria-label="Main menu">
+        <CoverHotspot to="/shop" label="Play" x={1125} y={556} w={250} h={94} />
+        <CoverHotspot to="/leaderboard" label="Leaderboard" x={1002} y={657} w={240} h={80} />
+        <CoverHotspot to="/more-games" label="More Games" x={1258} y={657} w={237} h={80} />
       </nav>
       <button aria-label="Settings" title="Settings" onClick={() => setSettingsOpen(true)} className="cover-gear cover-gear-btn pixel-btn-press absolute right-5 top-5 z-20 flex h-10 w-10 shrink-0 items-center justify-center p-0 sm:right-7 sm:top-7">
         <PixelIcon art={GEAR_ART} size={24} />
