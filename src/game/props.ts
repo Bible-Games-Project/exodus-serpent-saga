@@ -15,12 +15,12 @@ import type { Entity, GameState, Vec2 } from "./types";
  * are drawn live on top of its cached bush.
  */
 
-export const PROP_P = 2;
 
 export type PropKind =
   | "boulders" | "palm" | "column" | "obelisk" | "pots" | "deadtree"
   | "skull" | "grass" | "statue" | "wall" | "bricks" | "burningbush"
-  | "well" | "cart" | "papyrus" | "pond" | "drums" | "baskets" | "tent" | "pylon";
+  | "well" | "cart" | "papyrus" | "pond" | "drums" | "baskets" | "tent" | "pylon"
+  | "quicksand" | "house" | "egyhouse";
 
 export type Prop = {
   kind: PropKind;
@@ -30,12 +30,13 @@ export type Prop = {
   base: Vec2;
   /** Obstacle circles this prop added (removed together with it). */
   obstacles: Array<{ pos: Vec2; r: number; tall?: boolean }>;
+  /** Ground areas with an effect on Moses (water, quicksand: terrain.ts), world px ellipses. */
+  zones: PropZone[];
   /** Render proxy: the depth-sorted pass works on entities. */
   ent: Entity;
 };
 
-/** `tall` overrides the def's `blocksShots` for one circle (e.g. a fallen drum beside a standing column). */
-type Collider = { dx: number; dy: number; r: number; tall?: boolean };
+export type PropZone = { x: number; y: number; rx: number; ry: number; type: "water" | "sand" };
 
 type PropDef = {
   variants: number;
@@ -43,114 +44,23 @@ type PropDef = {
   weight: number;
   /** Flat on the ground: drawn under anything standing near it. */
   flat?: boolean;
-  /** Tall and solid (walls, columns, obelisks, statues, pylons): its obstacles are marked `tall`, so enemy arrows and spears stop on them. */
+  /** Tall and solid (walls, columns, obelisks, statues, pylons, houses): its obstacles are marked `tall`, so enemy arrows and spears stop on them. */
   blocksShots?: boolean;
-  /** Minimum distance (px) kept from any other prop, for wide props without colliders (a pond). */
-  space?: number;
+  /** Minimum distance (px) from Moses' start (quicksand stays well away from it). */
+  startClear?: number;
   /** Paint variant `v` (seeded); returns the art and its colliders (world px from the anchor, unflipped). */
-  paint: (v: number, rnd: () => number) => { pix: Pix; ax: number; ay: number; colliders: Collider[]; shadow?: { rx: number; ry: number } };
+  paint: (v: number, rnd: () => number) => Painted;
 };
 
-// ---------------------------------------------------------------- painter
-
-class Pix {
-  c: Int32Array;
-  constructor(public w: number, public h: number) { this.c = new Int32Array(w * h).fill(-1); }
-  get(x: number, y: number) { x |= 0; y |= 0; return x < 0 || y < 0 || x >= this.w || y >= this.h ? -1 : this.c[y * this.w + x]; }
-  set(x: number, y: number, col: number) { x = Math.floor(x); y = Math.floor(y); if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.c[y * this.w + x] = col; }
-  clear(x: number, y: number) { this.set(x, y, -1); }
-}
-
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const bayer = (x: number, y: number) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
-
-/** Pick a colour from a dark→light ramp for light value t (0..1), dithered. */
-function ramp(cols: number[], t: number, x: number, y: number, dither = 0.7): number {
-  const n = cols.length;
-  const v = Math.max(0, Math.min(0.999, t)) * n + (bayer(x, y) - 0.5) * dither;
-  return cols[Math.max(0, Math.min(n - 1, Math.floor(v)))];
-}
-
-function hash(x: number, y: number, s = 0) {
-  const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
-  return n - Math.floor(n);
-}
-
-function rng(seed: number) {
-  let s = (seed >>> 0) || 1;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-}
-
-// Light from the upper left, slightly toward the viewer.
-const LX = -0.52, LY = -0.6, LZ = 0.6;
-
-/** Shaded rounded blob (boulder, bush, pot body). `rough` wobbles the edge; `cut` flattens the bottom (0..1 of ry). */
-function blob(p: Pix, cx: number, cy: number, rx: number, ry: number, cols: number[], o: { rough?: number; seed?: number; noise?: number; cut?: number; bias?: number } = {}) {
-  const rough = o.rough ?? 0, seed = o.seed ?? 1, noise = o.noise ?? 0, cut = o.cut ?? 9, bias = o.bias ?? 0;
-  for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) {
-    for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
-      const nx = (x + 0.5 - cx) / rx, ny = (y + 0.5 - cy) / ry;
-      if (ny > cut) continue;
-      const a = Math.atan2(ny, nx);
-      const edge = 1 + rough * (Math.sin(a * 3 + seed) * 0.5 + Math.sin(a * 7 + seed * 2.3) * 0.3);
-      const r2 = nx * nx + ny * ny;
-      if (r2 > edge * edge) continue;
-      const nz = Math.sqrt(Math.max(0, 1 - r2 / (edge * edge)));
-      let t = 0.5 * (nx / edge * LX + ny / edge * LY + nz * LZ) + 0.5 + bias;
-      t += (hash(x, y, seed) - 0.5) * noise;
-      p.set(x, y, ramp(cols, t, x, y));
-    }
-  }
-}
-
-function line(p: Pix, x0: number, y0: number, x1: number, y1: number, col: number | ((x: number, y: number, t: number) => number), w = 1) {
-  const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 1.5));
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-    for (let oy = 0; oy < w; oy++) for (let ox = 0; ox < w; ox++) {
-      const px = Math.floor(x - (w - 1) / 2 + ox), py = Math.floor(y - (w - 1) / 2 + oy);
-      p.set(px, py, typeof col === "number" ? col : col(px, py, t));
-    }
-  }
-}
-
-function rect(p: Pix, x: number, y: number, w: number, h: number, col: number | ((x: number, y: number) => number)) {
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) p.set(x + i, y + j, typeof col === "number" ? col : col(x + i, y + j));
-}
-
-function mix(a: number, b: number, t: number) {
-  const r = ((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t;
-  const g = ((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t;
-  const bl = (a & 255) * (1 - t) + (b & 255) * t;
-  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(bl);
-}
-
-// ---------------------------------------------------------------- palettes
-
-const SANDSTONE = [0x6e4626, 0x8f5f36, 0xb07c4a, 0xcd9c62, 0xe4bd84, 0xf3d9a6];
-const LIMESTONE = [0x7c6248, 0xa2845e, 0xc3a87e, 0xdcc6a0, 0xefe2c4];
-const GRANITE = [0x4e2219, 0x74362a, 0x98503b, 0xb86c50, 0xd08c6c];
-const GOLD = [0x7a4c10, 0xb07a1c, 0xd8a634, 0xf2cf6a, 0xfff0b0];
-const TERRACOTTA = [0x5e2c14, 0x86401e, 0xaa5a2a, 0xc87a40, 0xe09c62];
-const MUD = [0x553a22, 0x74502f, 0x93693f, 0xae8553, 0xc8a36e];
-const PALM_GREEN = [0x26401a, 0x365e22, 0x4c7e2c, 0x6aa03a, 0x8fc050];
-const BUSH_GREEN = [0x2a3e1a, 0x3e5a26, 0x587a32, 0x789a44];
-const TRUNK = [0x4e301a, 0x6e4626, 0x8c5e34, 0xa87a48];
-const DEADWOOD = [0x463626, 0x645038, 0x84704e, 0xa48e6a, 0xbeac88];
-const BONE = [0x857660, 0xaea086, 0xd0c4a8, 0xebe3d0];
-const DRYGRASS = [0x6e5e22, 0x94802e, 0xb8a048, 0xd4be6a];
-const SAND = [0xc9a46a, 0xdcbc84, 0xebd3a2, 0xf6e6c4];
-const MOUND = [0xb08650, 0xc49c64, 0xd4b07a, 0xe0c290];
-const NEMES_BLUE = [0x1c2c5a, 0x2c4482, 0x4462a8];
-const PAINT_RED = [0x7a2a1c, 0xa83c26, 0xc8583a];
-const LOTUS_GREEN = [0x2e5a36, 0x427a46, 0x5e9a58];
-const WATER = [0x1e4656, 0x285e70, 0x367888, 0x5296a2, 0x86c0c0];
-const WET_SAND = [0x8e6c42, 0xa6844e, 0xbc9a62];
-const PAPYRUS = [0x2c461a, 0x41622a, 0x5c8236, 0x7ea24a, 0xa4c062];
-const WICKER = [0x5a4020, 0x7c5c2a, 0x9e7c3a, 0xbe9a56, 0xd8b878];
-const LINEN = [0x7a6a52, 0x9c8a6c, 0xbcaa88, 0xd8caa8, 0xeee2c6];
-const GOATHAIR = [0x1e1812, 0x2e241a, 0x403226, 0x56442f, 0x6e5a40];
+import {
+  PROP_P, Pix, ramp, hash, rng, blob, line, rect, mix, paintPix,
+  SANDSTONE, LIMESTONE, GRANITE, GOLD, TERRACOTTA, MUD, PALM_GREEN, BUSH_GREEN, TRUNK, DEADWOOD, BONE,
+  DRYGRASS, SAND, MOUND, NEMES_BLUE, PAINT_RED, LOTUS_GREEN, WATER, WET_SAND, PAPYRUS, WICKER, LINEN,
+  type Collider, type Painted, type PropHook, type ZoneDef,
+} from "./propPaint";
+import { pond, quicksand, POND_VARIANTS, QUICKSAND_VARIANTS } from "./propGround";
+import { tent, house, egyhouse, TENT_VARIANTS, HOUSE_VARIANTS, EGYHOUSE_VARIANTS } from "./propTown";
+export { PROP_P };
 
 // ---------------------------------------------------------------- props
 
@@ -172,7 +82,7 @@ function boulders(v: number, rnd: () => number) {
   }
   const ay = 36 + 6;
   const colliders = stones.map((s) => ({ dx: (s.cx - 35) * PROP_P, dy: (s.cy + s.ry * 0.45 - ay) * PROP_P, r: s.rx * PROP_P * 0.82 }));
-  return { pix: p, ax: 35, ay, colliders, shadow: { rx: big.rx + (n > 1 ? 10 : 2), ry: 4 } };
+  return { pix: p, ax: 35, ay, colliders };
 }
 
 function palmTree(p: Pix, bx: number, by: number, h: number, lean: number, rnd: () => number) {
@@ -225,7 +135,7 @@ function palm(v: number, rnd: () => number) {
     palmTree(p, 76, 94, 42 + rnd() * 6, 8 + rnd() * 3, rnd);
     blob(p, 40, 92, 8, 4, BUSH_GREEN, { rough: 0.25, seed: rnd() * 9, noise: 0.25, cut: 0.7 });
     blob(p, 66, 93, 6, 3.5, BUSH_GREEN, { rough: 0.25, seed: rnd() * 9, noise: 0.25, cut: 0.7 });
-    return { pix: p, ax: 52, ay: 94, colliders: [{ dx: -44, dy: -2, r: 8 }, { dx: 0, dy: -8, r: 8 }, { dx: 48, dy: 0, r: 8 }], shadow: { rx: 30, ry: 3 } };
+    return { pix: p, ax: 52, ay: 94, colliders: [{ dx: -44, dy: -2, r: 8 }, { dx: 0, dy: -8, r: 8 }, { dx: 48, dy: 0, r: 8 }] };
   }
   const p = new Pix(76, 96);
   if (v === 0) palmTree(p, 38, 92, 54 + rnd() * 10, (rnd() - 0.5) * 12, rnd);
@@ -236,7 +146,7 @@ function palm(v: number, rnd: () => number) {
   // a small bush at the foot
   blob(p, 38 + (v ? 0 : 6), 90, 7, 4, BUSH_GREEN, { rough: 0.25, seed: rnd() * 9, noise: 0.25, cut: 0.7 });
   const colliders = v === 0 ? [{ dx: 0, dy: -4, r: 9 }] : [{ dx: -16, dy: -6, r: 8 }, { dx: 12, dy: -2, r: 8 }];
-  return { pix: p, ax: 38, ay: 93, colliders, shadow: { rx: v ? 18 : 10, ry: 3 } };
+  return { pix: p, ax: 38, ay: 93, colliders };
 }
 
 function column(v: number, rnd: () => number) {
@@ -280,7 +190,7 @@ function column(v: number, rnd: () => number) {
       }
     }
     rect(p, cx - 7, top - 13, 14, 3, (x, y) => ramp(LIMESTONE, y === top - 13 ? 0.97 : x < cx ? 0.6 : 0.35, x, y));
-    return { pix: p, ax: cx, ay: base, colliders: [{ dx: 0, dy: -5, r: 15 }], shadow: { rx: 10, ry: 3 } };
+    return { pix: p, ax: cx, ay: base, colliders: [{ dx: 0, dy: -5, r: 15 }] };
   }
   // fallen drum lying beside it
   const dx0 = cx + 12, dy0 = base - 6;
@@ -290,7 +200,7 @@ function column(v: number, rnd: () => number) {
   }
   blob(p, dx0 + 12.5, dy0, 2.5, 4, [LIMESTONE[2], LIMESTONE[3], LIMESTONE[4]], { bias: 0.1 });
   if (v === 1) for (let i = 0; i < 4; i++) rect(p, cx - 12 + Math.floor(rnd() * 4), base - 2 - i * 2, 3, 2, LIMESTONE[1 + (i % 3)]);
-  return { pix: p, ax: cx, ay: base, colliders: [{ dx: 0, dy: -5, r: 15 }, { dx: 36, dy: -6, r: 8, tall: false }], shadow: { rx: 18, ry: 3 } };
+  return { pix: p, ax: cx, ay: base, colliders: [{ dx: 0, dy: -5, r: 15 }, { dx: 36, dy: -6, r: 8, tall: false }] };
 }
 
 /** The gilded cap of an obelisk, point up (or pointing right when lying). */
@@ -327,7 +237,7 @@ function obelisk(v: number, rnd: () => number) {
   }
   pyramidion(p, cx, top, false);
   void rnd;
-  return { pix: p, ax: cx, ay: base, colliders: [{ dx: 0, dy: -5, r: 15 }], shadow: { rx: 11, ry: 3 } };
+  return { pix: p, ax: cx, ay: base, colliders: [{ dx: 0, dy: -5, r: 15 }] };
 }
 
 /** An obelisk snapped in two: the stump stands, the shaft lies in the sand beside it. */
@@ -363,11 +273,12 @@ function brokenObelisk(rnd: () => number) {
   for (let y = fy - 9; y < fy; y++) for (let k = 0; k < 2; k++) if (hash(y, k, 8) > 0.45) p.set(x0 + k, y, GRANITE[2]);
   pyramidion(p, fy - 5, x0 + len - 1, true);
   // chips of granite in the sand
+  p.ground = true;
   for (let i = 0; i < 5; i++) rect(p, 18 + rnd() * 10, base - 2 + rnd() * 3, 2, 1, GRANITE[1 + (i % 3)]);
+  p.ground = false;
   return {
     pix: p, ax: cx, ay: base,
     colliders: [{ dx: 0, dy: -5, r: 15 }, { dx: 34, dy: -8, r: 11, tall: false }, { dx: 58, dy: -8, r: 11, tall: false }, { dx: 82, dy: -8, r: 11, tall: false }, { dx: 104, dy: -8, r: 10, tall: false }],
-    shadow: { rx: 11, ry: 3 },
   };
 }
 
@@ -402,9 +313,11 @@ function pots(v: number, rnd: () => number) {
     blob(p, 44.5, by - 4.5, 1.6, 2.6, [0x2a140a, 0x3e1e10]);
     rect(p, 43, by - 7, 2, 6, TERRACOTTA[3]);
     // spilled grain
+    p.ground = true;
     for (let i = 0; i < 9; i++) p.set(46 + rnd() * 3, by - 2 + rnd() * 2, SAND[1 + (i % 2)]);
+    p.ground = false;
   } else amphora(p, 9, by, 0.8, rnd, false);
-  return { pix: p, ax: 25, ay: by, colliders: [{ dx: 0, dy: -5, r: 17 }], shadow: { rx: 17, ry: 3 } };
+  return { pix: p, ax: 25, ay: by, colliders: [{ dx: 0, dy: -5, r: 17 }] };
 }
 
 function deadtree(v: number, rnd: () => number) {
@@ -424,7 +337,7 @@ function deadtree(v: number, rnd: () => number) {
   // roots
   line(p, bx - 1, by, bx - 6, by + 1, DEADWOOD[1], 2);
   line(p, bx + 1, by, bx + 5, by + 1, DEADWOOD[0], 2);
-  return { pix: p, ax: bx, ay: by + 1, colliders: [{ dx: 0, dy: -4, r: 8 }], shadow: { rx: 9, ry: 2 } };
+  return { pix: p, ax: bx, ay: by + 1, colliders: [{ dx: 0, dy: -4, r: 8 }] };
 }
 
 function skull(v: number, rnd: () => number) {
@@ -456,7 +369,7 @@ function skull(v: number, rnd: () => number) {
   return { pix: p, ax: 18, ay: 18, colliders: [] };
 }
 
-function grass(v: number, rnd: () => number) {
+function grass(v: number, rnd: () => number): Painted {
   const p = new Pix(40, 24);
   const by = 21;
   if (v !== 1) blob(p, 20, by - 4, 7, 5, [0x485636, 0x5e6e44, 0x7a8a58, 0x96a670], { rough: 0.3, seed: rnd() * 9, noise: 0.3, cut: 0.6 });
@@ -469,7 +382,8 @@ function grass(v: number, rnd: () => number) {
       line(p, tx, by, tx + Math.cos(a) * l, by + Math.sin(a) * l, (x, y, k) => ramp(DRYGRASS, 0.3 + k * 0.6, x, y, 0.4));
     }
   }
-  return { pix: p, ax: 20, ay: by, colliders: [] };
+  // ground cover: a blade-thin tuft casts no band of shadow
+  return { pix: p, ax: 20, ay: by, colliders: [], shadow: false };
 }
 
 function statue(v: number, rnd: () => number) {
@@ -517,7 +431,7 @@ function statue(v: number, rnd: () => number) {
   line(p, cx - 3 * bc, cy - 18, cx + 2 * bc, cy - 8, 0x3a2a1a);
   // sand drift burying the chin and the lappets
   blob(p, cx, 48, 28, 9, MOUND, { rough: 0.15, seed: rnd() * 9, noise: 0.15, cut: 0.4 });
-  return { pix: p, ax: cx, ay: 51, colliders: [{ dx: 0, dy: -14, r: 30 }], shadow: { rx: 26, ry: 3 } };
+  return { pix: p, ax: cx, ay: 51, colliders: [{ dx: 0, dy: -14, r: 30 }] };
 }
 
 type WallMat = { cols: number[]; bw: number; bh: number; seed: number };
@@ -611,7 +525,7 @@ function wall(v: number, rnd: () => number) {
     const n = Math.max(2, Math.ceil(((b2 - a2) * PROP_P) / 26) + 1);
     for (let k = 0; k < n; k++) colliders.push({ dx: (x0 + a2 + (k * (b2 - a2)) / (n - 1) - ax) * PROP_P, dy: -5, r: 13 });
   }
-  return { pix: p, ax, ay: base + 1, colliders, shadow: { rx: len / 2 + 2, ry: 3 } };
+  return { pix: p, ax, ay: base + 1, colliders };
 }
 
 function brickBox(p: Pix, x: number, y: number) {
@@ -643,7 +557,7 @@ function bricks(v: number, rnd: () => number) {
     const x = 56 + Math.cos(a) * r * 1.1, y = by - 1 - Math.sin(a) * r * 0.8;
     line(p, x, y, x + (rnd() - 0.5) * 4, y - rnd() * 2, ramp(DRYGRASS, 0.45 + rnd() * 0.5, Math.floor(x), Math.floor(y), 0.2));
   }
-  return { pix: p, ax: 28, ay: by, colliders: [{ dx: -6, dy: -8, r: 22 }], shadow: { rx: 24, ry: 3 } };
+  return { pix: p, ax: 28, ay: by, colliders: [{ dx: -6, dy: -8, r: 22 }] };
 }
 
 /** A stone well: a round coursed drum seen from above-front, dark water inside. */
@@ -701,7 +615,7 @@ function well(v: number, rnd: () => number) {
     amphora(p, cx - rx - 2, base - 1, 0.75, rnd, false);
     colliders.push({ dx: (tx + tw / 2 - cx) * PROP_P, dy: -6, r: 13 });
   }
-  return { pix: p, ax: cx, ay: base, colliders, shadow: { rx: rx + 2, ry: 3 } };
+  return { pix: p, ax: cx, ay: base, colliders };
 }
 
 /** A spoked cart wheel, upright (rx = ry) or lying flat (ry small). */
@@ -751,7 +665,9 @@ function cart(v: number, rnd: () => number) {
     line(p, x0 + 26, yT + 2 + 5, x0 + 31, yT - 6, TRUNK[3], 2);
     wheel(p, 58, 36, 8, 3);
     line(p, x0 + L - 1, yT + 9, x0 + L + 13, yT + 18, TRUNK[2], 2);
+    p.ground = true;
     for (let i = 0; i < 6; i++) p.set(x0 + 4 + rnd() * 30, yT + 16 + rnd() * 6, TRUNK[1 + (i % 2)]);
+    p.ground = false;
   } else {
     line(p, x0 + L - 1, yT + 3, x0 + L + 16, yT + 17, TRUNK[1], 2);
     line(p, x0 + L - 4, yT + 2, x0 + L + 12, yT + 18, TRUNK[3], 2);
@@ -760,7 +676,6 @@ function cart(v: number, rnd: () => number) {
   return {
     pix: p, ax: 32, ay: yT + 17,
     colliders: [{ dx: -8, dy: -8, r: 19 }, { dx: 24, dy: -4, r: 10 }],
-    shadow: { rx: 22, ry: 3 },
   };
 }
 
@@ -768,7 +683,9 @@ function cart(v: number, rnd: () => number) {
 function papyrus(v: number, rnd: () => number) {
   const p = new Pix(46, 62);
   const cx = 23, by = 58;
+  p.ground = true;
   blob(p, cx, by - 1, 10, 3, WET_SAND, { rough: 0.25, seed: rnd() * 9, noise: 0.2, cut: 0.6 });
+  p.ground = false;
   const n = v === 0 ? 11 : 9;
   const stems: Array<[number, number, number]> = [];
   for (let i = 0; i < n; i++) stems.push([cx + (rnd() - 0.5) * 16, v === 0 ? 30 + rnd() * 22 : 20 + rnd() * 18, (rnd() - 0.5) * 8]);
@@ -793,46 +710,7 @@ function papyrus(v: number, rnd: () => number) {
     const bx = cx + (rnd() - 0.5) * 14, a = -Math.PI / 2 + (rnd() - 0.5) * 1.8, l = 6 + rnd() * 6;
     line(p, bx, by - 1, bx + Math.cos(a) * l, by - 1 + Math.sin(a) * l, (x, y, t) => ramp(PAPYRUS, 0.3 + t * 0.4, x, y, 0.4));
   }
-  return { pix: p, ax: cx, ay: by, colliders: [], shadow: { rx: 11, ry: 2 } };
-}
-
-/** A small oasis pond, flat on the ground (no collider). */
-function pond(v: number, rnd: () => number) {
-  const p = new Pix(76, 32);
-  const cx = 38, cy = 15, rx = v === 0 ? 30 : 33, ry = v === 0 ? 11 : 10;
-  const seed = rnd() * 9;
-  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
-    const nx = (x + 0.5 - cx) / rx, ny = (y + 0.5 - cy) / ry;
-    const a = Math.atan2(ny, nx);
-    const wob = 1 + (v === 0 ? 0.06 : 0.14) * Math.sin(a * 2 + seed) + 0.05 * Math.sin(a * 5 + seed * 2);
-    const r = Math.hypot(nx, ny) / wob;
-    if (r > 1.16) continue;
-    let col: number;
-    if (r > 1) col = ramp(WET_SAND, 0.75 - (1.16 - r) * 2, x, y, 0.6);
-    else if (r > 0.86 && ny < 0) col = ramp(WET_SAND, 0.15 + (r - 0.86) * 2, x, y, 0.5); // shaded far bank
-    else if (r > 0.92) col = ramp(WET_SAND, 0.5, x, y, 0.5);
-    else col = ramp(WATER, 0.45 + ny * 0.28 - (1 - r) * 0.25, x, y, 0.55);
-    p.set(x, y, col);
-  }
-  // ripples catching the sky
-  for (let i = 0; i < 6; i++) {
-    const x = cx - rx * 0.55 + rnd() * rx * 1.1, y = cy - ry * 0.3 + rnd() * ry * 0.7;
-    rect(p, x, y, 2 + Math.floor(rnd() * 3), 1, i % 2 ? WATER[4] : WATER[3]);
-  }
-  if (v === 0) {
-    // lily pads
-    for (const [lx, ly] of [[cx - 12, cy + 3], [cx + 9, cy - 3], [cx + 15, cy + 4]]) {
-      blob(p, lx, ly, 2.5, 1.5, LOTUS_GREEN, { bias: 0.1 });
-      p.set(lx + 1, ly, WATER[1]);
-    }
-    p.set(cx + 9, cy - 4, 0xf0e6f0); p.set(cx + 10, cy - 4, 0xe8b0c8);
-  } else {
-    // stones on the bank
-    for (const [sx, sy, s] of [[cx - rx + 2, cy + 3, 3], [cx + rx - 4, cy - 4, 2.5], [cx + rx - 8, cy + ry - 1, 3.5], [cx - 8, cy + ry + 1, 2.5]]) {
-      blob(p, sx, sy, s, s * 0.7, SANDSTONE, { noise: 0.15, seed: sx });
-    }
-  }
-  return { pix: p, ax: cx, ay: cy + ry + 2, colliders: [] };
+  return { pix: p, ax: cx, ay: by, colliders: [] };
 }
 
 /** One fallen column drum lying along x, its cut face (lit) toward the left. */
@@ -879,11 +757,13 @@ function drums(v: number, rnd: () => number) {
     rect(p, bx + 16, by - 17, 4, 15, (x, y) => ramp(C, x === bx + 16 ? 0.9 : 0.45, x, y));
     drum(p, 8, 26, 22, 7, C);
   }
+  p.ground = true;
   for (let i = 0; i < 5; i++) rect(p, 4 + rnd() * 66, 26 + rnd() * 3, 2, 1, C[1 + (i % 3)]);
+  p.ground = false;
   const colliders: Collider[] = v === 0
     ? [{ dx: -42, dy: -6, r: 13 }, { dx: -2, dy: -4, r: 13 }, { dx: 38, dy: -10, r: 12 }]
     : [{ dx: -38, dy: -6, r: 13 }, { dx: -14, dy: -6, r: 13 }, { dx: 18, dy: -6, r: 14 }];
-  return { pix: p, ax: 38, ay: 28, colliders, shadow: { rx: 34, ry: 3 } };
+  return { pix: p, ax: 38, ay: 28, colliders };
 }
 
 /** Woven basket, tapering to its foot; `fill` shows grain (or dates) in the mouth, else a lid. */
@@ -930,57 +810,11 @@ function baskets(v: number, rnd: () => number) {
     sack(p, 33, by, 8, 7, 7);
     sack(p, 25, by - 11, 7, 6, 9);
     basket(p, 46, by, 6, 7, DATES);
+    p.ground = true;
     for (let i = 0; i < 8; i++) p.set(8 + rnd() * 6, by - 1 + rnd() * 2, GRAIN[i % 3]);
+    p.ground = false;
   }
-  return { pix: p, ax: 29, ay: by, colliders: [{ dx: 0, dy: -6, r: 19 }], shadow: { rx: 19, ry: 3 } };
-}
-
-/** A tent: goat-hair (v0) or striped linen (v1) roof over three poles, front curtain raised in the middle. */
-function tent(v: number, rnd: () => number) {
-  const p = new Pix(92, 50);
-  const W = 74, x0 = 9, by = 46;
-  const C = v === 0 ? GOATHAIR : LINEN;
-  const poles = [0.18, 0.5, 0.82].map((f) => f * W);
-  const dist = (i: number) => Math.min(...poles.map((q) => Math.abs(i - q)));
-  const yb = (i: number) => Math.round(7 + Math.min(7, dist(i) * 0.32));
-  const yf = (i: number) => Math.round(21 + Math.min(4, dist(i) * 0.16));
-  const openL = Math.round(W * 0.38), openR = Math.round(W * 0.62);
-  for (let i = 0; i < W; i++) {
-    const b = yb(i), f = yf(i);
-    // roof
-    for (let y = b; y < f; y++) {
-      const u = (y - b) / Math.max(1, f - b);
-      const strip = Math.floor(u * 4);
-      let t = 0.72 - u * 0.2 - (i / W) * 0.18 + (strip % 2 ? -0.08 : 0.04);
-      if (y === b) t += 0.15;
-      let col = ramp(C, t, x0 + i, y, 0.5);
-      if (v === 1 && strip % 2 === 1) col = ramp(PAINT_RED, t, x0 + i, y, 0.4);
-      p.set(x0 + i, y, col);
-    }
-    // front curtain under the eave
-    for (let y = f; y < by; y++) {
-      const open = i >= openL && i < openR && y > f + 1;
-      let col: number;
-      if (open) {
-        col = y >= by - 3 ? ((i + y) % 4 < 2 ? PAINT_RED[1] : GOLD[1]) : 0x18120c;
-      } else {
-        const t = 0.4 + Math.sin(i * 0.9) * 0.07 - (y === f ? -0.25 : y === f + 1 ? 0.12 : 0) - (y > by - 3 ? 0.1 : 0) - (i / W) * 0.1;
-        col = ramp(C, t, x0 + i, y, 0.5);
-        if (v === 1 && y > f + 2 && Math.floor((y - f) / 4) % 3 === 1) col = ramp(PAINT_RED, t, x0 + i, y, 0.4);
-      }
-      p.set(x0 + i, y, col);
-    }
-  }
-  // tied-back flaps, the centre pole inside, ropes and pegs
-  for (let y = yf(openL) + 1; y < by; y++) { p.set(x0 + openL, y, C[C.length - 1]); p.set(x0 + openR - 1, y, C[1]); }
-  rect(p, x0 + Math.round(W * 0.5), yf(W * 0.5), 1, by - yf(W * 0.5) - 3, TRUNK[2]);
-  line(p, x0, yf(0) + 1, x0 - 7, by, LINEN[2]);
-  line(p, x0 + W - 1, yf(W - 1) + 1, x0 + W + 6, by, LINEN[1]);
-  rect(p, x0 - 8, by - 1, 1, 2, TRUNK[1]); rect(p, x0 + W + 6, by - 1, 1, 2, TRUNK[1]);
-  void rnd;
-  const colliders: Collider[] = [];
-  for (let k = 0; k < 4; k++) colliders.push({ dx: (-W / 2 + 10 + (k * (W - 20)) / 3) * PROP_P, dy: -14, r: 20 });
-  return { pix: p, ax: x0 + W / 2, ay: by, colliders, shadow: { rx: W / 2 + 3, ry: 3 } };
+  return { pix: p, ax: 29, ay: by, colliders: [{ dx: 0, dy: -6, r: 19 }] };
 }
 
 /** A ruined temple gateway: two battered sandstone towers with a walkable gap between them. */
@@ -1032,10 +866,12 @@ function pylon(v: number, rnd: () => number) {
   tower(lc, 52, false, 1);
   tower(rc, v === 1 ? 38 : 52, v === 1, -1);
   // worn threshold stones in the gateway
+  p.ground = true;
   for (let x = mid - G / 2 + 2; x < mid + G / 2 - 2; x += 5) rect(p, x, base - 1, 4, 1, C[3]);
+  p.ground = false;
   const colliders: Collider[] = [];
   for (const c of [lc, rc]) for (const s of [-1, 1]) colliders.push({ dx: (c - mid) * PROP_P + s * 11, dy: -6, r: 15 });
-  return { pix: p, ax: mid, ay: base, colliders, shadow: { rx: 45, ry: 3 } };
+  return { pix: p, ax: mid, ay: base, colliders };
 }
 
 function burningbush(_v: number, rnd: () => number) {
@@ -1054,7 +890,7 @@ function burningbush(_v: number, rnd: () => number) {
     const x = cx - 14 + rnd() * 28, y = by - 22 + rnd() * 16;
     if (p.get(x, y) === -1) p.set(x, y, TRUNK[0]);
   }
-  return { pix: p, ax: cx, ay: by, colliders: [{ dx: 0, dy: -8, r: 18 }], shadow: { rx: 15, ry: 3 } };
+  return { pix: p, ax: cx, ay: by, colliders: [{ dx: 0, dy: -8, r: 18 }] };
 }
 
 const DEFS: Record<PropKind, PropDef> = {
@@ -1073,46 +909,101 @@ const DEFS: Record<PropKind, PropDef> = {
   well: { variants: 2, weight: 0.5, paint: well },
   cart: { variants: 2, weight: 0.7, paint: cart },
   papyrus: { variants: 2, weight: 1.3, paint: papyrus },
-  pond: { variants: 2, weight: 0.3, flat: true, space: 68, paint: pond },
+  pond: { variants: POND_VARIANTS, weight: 0.35, flat: true, paint: pond },
   drums: { variants: 2, weight: 1, paint: drums },
   baskets: { variants: 2, weight: 1, paint: baskets },
-  tent: { variants: 2, weight: 0.45, paint: tent },
+  tent: { variants: TENT_VARIANTS, weight: 1, paint: tent },
   pylon: { variants: 2, weight: 0.25, blocksShots: true, paint: pylon },
+  quicksand: { variants: QUICKSAND_VARIANTS, weight: 0.3, flat: true, startClear: 900, paint: quicksand },
+  house: { variants: HOUSE_VARIANTS, weight: 0.35, blocksShots: true, paint: house },
+  egyhouse: { variants: EGYHOUSE_VARIANTS, weight: 0.3, blocksShots: true, startClear: 760, paint: egyhouse },
 };
 
 // ---------------------------------------------------------------- cache
 
-type Baked = { canvas: HTMLCanvasElement | null; ax: number; ay: number; colliders: Collider[]; w: number; h: number };
+type Baked = {
+  canvas: HTMLCanvasElement | null; ax: number; ay: number; colliders: Collider[]; w: number; h: number;
+  zones: ZoneDef[]; draw?: PropHook;
+};
 const baked = new Map<string, Baked>();
+
+/** Same colour and strength as the characters' shadows (shadow.ts): core, then a lighter rim. */
+const SHADOW_CORE = "rgba(60,38,18,0.24)", SHADOW_RIM = "rgba(60,38,18,0.13)";
+
+/**
+ * Contact shadow, worked out from the art itself so it always sits under what
+ * touches the ground: every column whose art comes down near the anchor line
+ * (ground cover excluded) gets a short band of shadow under its lowest cell,
+ * tapered at the ends of each run like the characters' pixel ellipses. `skew`
+ * cells of rim trail to the lower right, away from the light. Returns one
+ * entry per shadow row: [x0, x1, row, rim].
+ */
+function contactShadow(pix: Pix, ay: number, skew: number): Array<[number, number, number, boolean]> {
+  const w = pix.w, low = new Int32Array(w).fill(-1);
+  for (let x = 0; x < w; x++) {
+    for (let y = Math.min(pix.h - 1, ay + 3); y >= Math.max(0, ay - 16); y--) {
+      const i = y * w + x;
+      if (pix.c[i] >= 0 && !pix.g[i]) { low[x] = y; break; }
+    }
+  }
+  // close small gaps (between wheels, between pots) so the band stays whole
+  for (let x = 0; x < w; x++) if (low[x] < 0) {
+    let l = x - 1, r = x + 1;
+    while (l >= 0 && low[l] < 0 && x - l <= 3) l--;
+    while (r < w && low[r] < 0 && r - x <= 3) r++;
+    if (l >= 0 && r < w && low[l] >= 0 && low[r] >= 0 && r - l <= 4) low[x] = Math.max(low[l], low[r]);
+  }
+  const rows: Array<[number, number, number, boolean]> = [];
+  let x = 0;
+  while (x < w) {
+    if (low[x] < 0) { x++; continue; }
+    let e = x;
+    while (e + 1 < w && low[e + 1] >= 0) e++;
+    // one band per run, under its lowest point (never below the anchor line)
+    let bottom = 0;
+    for (let i = x; i <= e; i++) bottom = Math.max(bottom, low[i]);
+    const b = Math.min(ay, bottom + 1);
+    const a0 = x - 2, a1 = e + 2;
+    // rows from the top of the band down: the band widens, then narrows to the rim
+    const prof: Array<[number, number, boolean]> = [[2, 0, false], [0, 0, false], [0, skew, false], [1, skew + 1, false], [3, skew + 2, true]];
+    for (let k = 0; k < prof.length; k++) {
+      const [inset, extra, rim] = prof[k];
+      const y = b - 2 + k;
+      const l = a0 + inset, r = a1 - inset + extra;
+      if (r > l) rows.push([l, r, y, rim]);
+    }
+    x = e + 1;
+  }
+  return rows;
+}
 
 function bake(kind: PropKind, variant: number): Baked {
   const key = `${kind}:${variant}`;
   const hit = baked.get(key);
   if (hit) return hit;
   const out = DEFS[kind].paint(variant, rng(1000 + variant * 77 + kind.length * 13));
-  const { pix, ax, ay, colliders, shadow } = out;
+  const { pix, ax, ay, colliders } = out;
+  const skew = out.shadow === false ? 0 : out.shadow?.skew ?? 0;
+  const pad = out.shadow === false ? { l: 0, t: 0, r: 0, b: 0 } : { l: 3, t: 0, r: 4 + skew, b: Math.max(0, ay + 3 - pix.h) };
   let canvas: HTMLCanvasElement | null = null;
   if (typeof document !== "undefined") {
     canvas = document.createElement("canvas");
-    canvas.width = pix.w * PROP_P;
-    canvas.height = pix.h * PROP_P;
+    canvas.width = (pix.w + pad.l + pad.r) * PROP_P;
+    canvas.height = (pix.h + pad.t + pad.b) * PROP_P;
     const c = canvas.getContext("2d")!;
-    if (shadow) {
-      // pixel shadow: dark core + ragged lighter rim, baked under the art
-      for (let y = -shadow.ry; y <= shadow.ry; y++) {
-        const w = shadow.rx * Math.sqrt(1 - (y * y) / ((shadow.ry + 0.5) * (shadow.ry + 0.5)));
-        c.fillStyle = Math.abs(y) === shadow.ry ? "rgba(92,58,26,0.13)" : "rgba(92,58,26,0.24)";
-        c.fillRect(Math.round(ax - w) * PROP_P, (ay + y - 1) * PROP_P, Math.round(w * 2) * PROP_P, PROP_P);
+    if (out.shadow !== false) {
+      for (const [x0, x1, y, rim] of contactShadow(pix, ay, skew)) {
+        c.fillStyle = rim ? SHADOW_RIM : SHADOW_CORE;
+        c.fillRect((x0 + pad.l) * PROP_P, (y + pad.t) * PROP_P, (x1 - x0) * PROP_P, PROP_P);
       }
     }
-    for (let y = 0; y < pix.h; y++) for (let x = 0; x < pix.w; x++) {
-      const col = pix.c[y * pix.w + x];
-      if (col < 0) continue;
-      c.fillStyle = "#" + col.toString(16).padStart(6, "0");
-      c.fillRect(x * PROP_P, y * PROP_P, PROP_P, PROP_P);
-    }
+    paintPix(c, pix, pad.l, pad.t);
   }
-  const b: Baked = { canvas, ax: ax * PROP_P, ay: ay * PROP_P, colliders, w: pix.w * PROP_P, h: pix.h * PROP_P };
+  const b: Baked = {
+    canvas, ax: (ax + pad.l) * PROP_P, ay: (ay + pad.t) * PROP_P, colliders,
+    w: (pix.w + pad.l + pad.r) * PROP_P, h: (pix.h + pad.t + pad.b) * PROP_P,
+    zones: out.zones ?? [], draw: out.draw,
+  };
   baked.set(key, b);
   return b;
 }
@@ -1132,13 +1023,33 @@ export function makeProp(state: GameState, kind: PropKind, variant: number, flip
     if (c.tall ?? blocks) o.tall = true;
     return o;
   });
+  const zones: PropZone[] = def.zones.map((z) => ({ x: x + (flip ? -z.dx : z.dx), y: y + z.dy, rx: z.rx, ry: z.ry, type: z.type }));
   const ent: Entity = {
     id: -1, pos: { x, y }, vel: { x: 0, y: 0 }, radius: 0, hp: 1, maxHp: 1,
     team: "decor", facing: flip ? -1 : 1, animT: 0, born: 0, kind: "prop",
-    data: { prop: kind, variant, flat: !!DEFS[kind].flat },
+    // `seed` dephases animated layers (quicksand churn, people on roofs)
+    data: { prop: kind, variant, flat: !!DEFS[kind].flat, seed: Math.abs(Math.round(x * 7 + y * 13)) % 97 },
   };
   void state;
-  return { kind, variant, flip, base, obstacles, ent };
+  return { kind, variant, flip, base, obstacles, zones, ent };
+}
+
+/** Outer radius of a prop's zones around its anchor (0 when it has none). */
+function zoneReach(p: Prop): number {
+  let r = 0;
+  for (const z of p.zones) r = Math.max(r, Math.hypot(z.x - p.base.x, z.y - p.base.y) + Math.max(z.rx, z.ry));
+  return r;
+}
+
+/** Whether `q` stands in (or too close to) one of `p`'s zones; solid props keep a walkable gap around the zone. */
+function zoneClash(p: Prop, q: Prop, W: number, H: number, gap: number): boolean {
+  if (!p.zones.length) return false;
+  const m = footprint(q) + (q.obstacles.length ? gap : 12);
+  for (const z of p.zones) {
+    const dx = wrapD(q.base.x - z.x, W) / (z.rx + m), dy = wrapD(q.base.y - z.y, H) / (z.ry + m);
+    if (dx * dx + dy * dy < 1) return true;
+  }
+  return false;
 }
 
 function pickKind(rnd: () => number): PropKind {
@@ -1173,11 +1084,14 @@ export function scatterProps(state: GameState, opts: { test?: boolean } = {}): v
   const fits = (p: Prop) => {
     const fr = footprint(p);
     const dS = Math.hypot(wrapD(p.base.x - start.x, W), wrapD(p.base.y - start.y, H));
-    if (dS < CLEAR + fr) return false;
+    if (dS < Math.max(CLEAR, DEFS[p.kind].startClear ?? 0) + Math.max(fr, zoneReach(p))) return false;
+    const zr = zoneReach(p);
     for (const q of props) {
       const d = Math.hypot(wrapD(p.base.x - q.base.x, W), wrapD(p.base.y - q.base.y, H));
-      const need = Math.max(p.obstacles.length && q.obstacles.length ? fr + footprint(q) + GAP : 46, (DEFS[p.kind].space ?? 0) + (DEFS[q.kind].space ?? 0));
-      if (d < need) return false;
+      if (d < (p.obstacles.length && q.obstacles.length ? fr + footprint(q) + GAP : 46)) return false;
+      // water and quicksand keep everything off them, and a path around them
+      if (zr && q.zones.length && d < zr + zoneReach(q) + 24) return false;
+      if (zoneClash(p, q, W, H, GAP) || zoneClash(q, p, W, H, GAP)) return false;
     }
     return true;
   };
@@ -1198,12 +1112,15 @@ export function scatterProps(state: GameState, opts: { test?: boolean } = {}): v
   for (let c = 0; c < clusters; c++) {
     const cx = rnd() * W, cy = rnd() * H;
     const theme = rnd();
-    const oasis = theme < 0.22;
+    const oasis = theme < 0.18;
     const pool: PropKind[] = oasis ? ["palm", "palm", "papyrus", "papyrus", "well", "grass"]
-      : theme < 0.44 ? ["wall", "wall", "column", "column", "pylon", "drums", "statue", "obelisk", "boulders"]
-      : theme < 0.6 ? ["bricks", "bricks", "wall", "baskets", "cart", "pots", "grass"]
-      : theme < 0.76 ? ["tent", "baskets", "cart", "well", "pots", "pots", "grass"]
-      : ["boulders", "boulders", "deadtree", "skull", "grass", "grass"];
+      : theme < 0.36 ? ["wall", "wall", "column", "column", "pylon", "drums", "statue", "obelisk", "boulders"]
+      : theme < 0.48 ? ["bricks", "bricks", "wall", "baskets", "cart", "pots", "grass"]
+      : theme < 0.62 ? ["tent", "tent", "tent", "baskets", "cart", "well", "pots", "grass"]
+      // a Hebrew village in Goshen, and an Egyptian quarter
+      : theme < 0.72 ? ["house", "house", "tent", "tent", "baskets", "pots", "bricks", "well", "grass"]
+      : theme < 0.8 ? ["egyhouse", "egyhouse", "house", "palm", "pots", "drums", "column", "grass"]
+      : ["boulders", "boulders", "deadtree", "skull", "grass", "grass", "quicksand"];
     // an oasis grows around its pond
     if (oasis) tryPlace("pond", cx, cy);
     const n = 3 + Math.floor(rnd() * 4);
@@ -1255,7 +1172,8 @@ export function visibleProps(state: GameState, camCX: number, camCY: number, vie
     if (dx < -mx || dx > mx || dy < -myTop || dy > myBot + 200) continue;
     const e = p.ent;
     e.pos.x = camCX + dx; e.pos.y = camCY + dy;
-    e.data!.depthY = e.data!.flat ? e.pos.y - 60 : e.pos.y;
+    // flat props go under everything, however far a big pond reaches
+    e.data!.depthY = e.data!.flat ? e.pos.y - 1e6 : e.pos.y;
     out.push(e);
   }
 }
@@ -1272,17 +1190,22 @@ export function drawProp(ctx: CanvasRenderingContext2D, e: Entity, camX: number,
     ctx.translate(x, 0);
     ctx.scale(-1, 1);
     ctx.drawImage(b.canvas, -b.ax, y - b.ay);
+    b.draw?.(ctx, 0, y, now, e, true);
     ctx.restore();
-  } else ctx.drawImage(b.canvas, x - b.ax, y - b.ay);
+  } else {
+    ctx.drawImage(b.canvas, x - b.ax, y - b.ay);
+    b.draw?.(ctx, x, y, now, e, false);
+  }
   if (fire > 0) drawBushFlamesCached(ctx, x, y, now, fire);
 }
 
 /**
  * The bush burns at full for BUSH_BURN_SECONDS of game time (Exodus 3:2), then
  * its fire dies down over BUSH_FADE_SECONDS and only the green, unconsumed bush
- * is left. Returns the fire strength 0..1.
+ * is left. Every run opens with God speaking from the bush for about 40 s, so
+ * it keeps burning until he has finished. Returns the fire strength 0..1.
  */
-export const BUSH_BURN_SECONDS = 30;
+export const BUSH_BURN_SECONDS = 45;
 const BUSH_FADE_SECONDS = 3;
 function bushFire(now: number): number {
   return Math.max(0, Math.min(1, (BUSH_BURN_SECONDS + BUSH_FADE_SECONDS - now) / BUSH_FADE_SECONDS));

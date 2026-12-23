@@ -62,4 +62,26 @@ describe("desert props", () => {
       assert.ok(Math.hypot(p.base.x - 2048, p.base.y - 2048) > 300, p.kind);
     }
   });
+
+  test("houses are solid and tall, ponds and quicksand are flat zones away from the start", () => {
+    for (const [k, n] of [["house", 3], ["egyhouse", 3], ["tent", 8], ["pond", 5], ["quicksand", 2]] as Array<[PropKind, number]>) {
+      for (let v = 0; v < n; v++) for (const flip of [false, true]) {
+        const p = makeProp(S, k, v, flip, 1000, 1000);
+        if (k === "house" || k === "egyhouse") assert.ok(p.obstacles.length > 0 && p.obstacles.every((o) => o.tall), `${k} ${v}`);
+        if (k === "pond" || k === "quicksand") {
+          assert.equal(p.obstacles.length, 0, `${k} ${v}`);
+          assert.ok(p.zones.length > 0 && p.zones.every((z) => z.type === (k === "pond" ? "water" : "sand")), `${k} ${v} zones`);
+        }
+      }
+    }
+    const state = { worldW: 8192, worldH: 8192, player: { pos: { x: 4096, y: 4096 } }, obstacles: [] } as unknown as GameState;
+    scatterProps(state);
+    const props = state.props!;
+    for (const k of ["quicksand", "house", "egyhouse", "tent"] as PropKind[]) assert.ok(props.some((p) => p.kind === k), k);
+    for (const p of props) {
+      const d = Math.hypot(p.base.x - 4096, p.base.y - 4096);
+      if (p.kind === "quicksand") assert.ok(d > 900, `quicksand ${d}`);
+      if (p.kind === "egyhouse") assert.ok(d > 760, `egyhouse ${d}`);
+    }
+  });
 });

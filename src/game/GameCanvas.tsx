@@ -67,6 +67,7 @@ import { drawRallyFx } from "./rallyFx";
 import { drawChampionArrival } from "./championArrivalFx";
 import { drawProp, visibleProps } from "./props";
 import { drawPalaceFloor, drawPalacePart, palaceDrawList } from "./ramsesPalace";
+import { drawTerrainPrints, mosesTerrainBack, mosesTerrainBegin, mosesTerrainEnd } from "./terrain";
 import type { Entity, GameState, NpcId, PlagueId, UpgradeChoice } from "./types";
 import desertTileAsset from "@/assets/tile-desert.webp";
 
@@ -1660,6 +1661,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
   // 1) Ground pass — blood pools + Ramses landing telegraph + red-sea burst.
   drawPalaceFloor(ctx, s, cam.x, cam.y, viewW, viewH);
   drawFootprints(ctx, s, camX, camY);
+  drawTerrainPrints(ctx, s, camX, camY);
   for (const e of s.entities.values()) {
     if (e.data?.sealed && e.data.sealUntil == null) drawSealedMark(ctx, e, s, camX, camY, "ground");
     if (e.kind === "bloodpool") {
@@ -2077,10 +2079,12 @@ function drawMoses(ctx: CanvasRenderingContext2D, e: Entity, s: GameState, camX:
   const groundY = e.pos.y - camY + 8;
   const bob = walking ? (Math.sin(e.animT * 4.2) > 0 ? -1 : 0) : 0;
 
-  drawPixelShadow(ctx, x, Math.round(e.pos.y - camY + 9), 30, {
+  // water / quicksand: ripples or the sand dimple replace his shadow, and he is drawn sunk (terrain.ts)
+  if (mosesTerrainBack(ctx, s, x, groundY)) drawPixelShadow(ctx, x, Math.round(e.pos.y - camY + 9), 30, {
     px: SCALE, alpha: 0.26, seed: 7, phase: e.animT, sway: walking ? 1 : 0,
   });
 
+  mosesTerrainBegin(ctx, s, x, groundY);
   drawMosesArt(ctx, {
     x, groundY, flip,
     walkPhase: walking ? e.animT * 4.2 : s.now * 4.2,
@@ -2102,6 +2106,7 @@ function drawMoses(ctx: CanvasRenderingContext2D, e: Entity, s: GameState, camX:
   });
   drawMosesLeprosyHand(ctx, x, groundY, flip, s);
   drawEquipmentPower(ctx, s, x, groundY, flip);
+  mosesTerrainEnd(ctx, s, x, groundY, walking);
 }
 
 

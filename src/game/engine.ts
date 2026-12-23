@@ -1,5 +1,7 @@
 import type { Entity, GameState, PlagueId, UpgradeChoice, Vec2 } from "./types";
 import { scatterProps } from "./props";
+import { tickPropLife } from "./propTown";
+import { tickPlayerTerrain } from "./terrain";
 import { resolveObstaclesGrid, tallObstacleAt } from "./obstacleGrid";
 import { tickDialogue } from "./pharaohDialogue";
 import { PLAGUES, PLAGUE_ORDER, unlockForced, attackCasts, MULTI_ATTACK_STAGGER, evolutionNote, plagueAreaMul } from "./plagues";
@@ -327,7 +329,8 @@ export function update(state: GameState, dt: number) {
 
   // Player movement (speed passive + lightning bonus)
   const p = state.player;
-  const speed = 150 * speedMultiplier(state);
+  // water and quicksand slow Moses (terrain.ts)
+  const speed = 150 * speedMultiplier(state) * tickPlayerTerrain(state, dt);
   const ix = state.input.x;
   const iy = state.input.y;
   const mag = Math.hypot(ix, iy) || 1;
@@ -350,6 +353,8 @@ export function update(state: GameState, dt: number) {
   if (Math.abs(p.vel.x) > 5 && state.now >= (state.equipFx?.faceLockUntil ?? 0)) p.facing = p.vel.x > 0 ? 1 : -1;
   p.animT += dt * (Math.hypot(p.vel.x, p.vel.y) > 5 ? 6 : 0);
   updateWeaponAim(state, dt);
+  // archers on Egyptian roofs (propTown.ts)
+  tickPropLife(state);
 
   // Camera follows with wrapped delta so it never jumps at wrap seams.
   const cdx = wrapDelta(p.pos.x, state.camera.x, state.worldW);
@@ -895,7 +900,7 @@ export function update(state: GameState, dt: number) {
 
       // Walls, pillars and statues stop enemy arrows and spears (maintainer,
       // 2026-12-22); magic orbs fly over them.
-      if (e.data?.enemyOwned && SHOT_BLOCKED_KINDS.has(e.kind) && tallObstacleAt(e.pos, 2, state)) {
+      if (e.data?.enemyOwned && !e.data.lofted && SHOT_BLOCKED_KINDS.has(e.kind) && tallObstacleAt(e.pos, 2, state)) {
         spawnVisualHazard(state, "hitspark", e.pos, 0.18, { seed: e.id, small: 1 });
         spawnVisualHazard(state, "deathpuff", e.pos, 0.3, { variant: e.id % 6, seed: e.id, scale: 0.4 });
         removeProjectile(state, e);
