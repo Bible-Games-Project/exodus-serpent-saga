@@ -17,8 +17,14 @@ const FACE = { x: 352 / 1024, y: 190 / 1024, w: 320 / 1024 };
 // Portraits whose face sits off-centre (to keep the held item in frame) get
 // their own crop so the sidebar face stays centred.
 const FACE_BY_ID: Record<string, typeof FACE> = {
+  default: FACE,
   amram: { x: 397 / 1024, y: 190 / 1024, w: 320 / 1024 },
 };
+
+/** Champion id -> portrait URL (also used for the off-screen indicator faces). */
+export const CHAMPION_PORTRAITS: Readonly<Record<string, string>> = BY_ID;
+/** Face crops as fractions of the portrait; `default` unless the id has its own. */
+export const CHAMPION_FACE_CROPS: Readonly<Record<string, typeof FACE>> = FACE_BY_ID;
 
 export function ChampionArt({ id, url, alt = "", face, size }: { id?: string; url?: string; alt?: string; face?: boolean; size?: number }) {
   const src = url ?? (id ? BY_ID[id] : undefined) ?? MOSES_PORTRAIT;

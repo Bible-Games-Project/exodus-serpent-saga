@@ -62,8 +62,11 @@ import { BONUSES, type BonusKind } from "./bonuses";
 import { passiveRank } from "./passives";
 import { drawShepherdStaff } from "./staff";
 import { hasDevAccess } from "@/lib/devAccess";
-import { drawRallyFx, drawRamsesMorph } from "./ramsesMorphFx";
+import { drawRamsesMorph } from "./ramsesMorphFx";
+import { drawRallyFx } from "./rallyFx";
+import { drawChampionArrival } from "./championArrivalFx";
 import { drawProp, visibleProps } from "./props";
+import { drawPalaceFloor, drawPalacePart, palaceDrawList } from "./ramsesPalace";
 import type { Entity, GameState, NpcId, PlagueId, UpgradeChoice } from "./types";
 import desertTileAsset from "@/assets/tile-desert.webp";
 
@@ -1655,6 +1658,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
 
 
   // 1) Ground pass — blood pools + Ramses landing telegraph + red-sea burst.
+  drawPalaceFloor(ctx, s, cam.x, cam.y, viewW, viewH);
   drawFootprints(ctx, s, camX, camY);
   for (const e of s.entities.values()) {
     if (e.data?.sealed && e.data.sealUntil == null) drawSealedMark(ctx, e, s, camX, camY, "ground");
@@ -1682,7 +1686,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
   let swingProgress: number | null = null;
   let attackProgress: number | null = null;
   for (const e of s.entities.values()) {
-    if (e.kind === "bloodpool" || e.kind === "pillarcloud" || e.kind === "pillarfire" || e.kind === "corpseflame" || e.kind === "redseatimer" || e.kind === "ramsesmorph" || e.kind === "rallywave" || e.kind === "rallymark" || isGroundWeaponFx(e) || isGroundChampionFx(e) || e.kind === 'staffwave' || isHelmetFx(e.kind)) continue;
+    if (e.kind === "bloodpool" || e.kind === "pillarcloud" || e.kind === "pillarfire" || e.kind === "corpseflame" || e.kind === "redseatimer" || e.kind === "ramsesmorph" || e.kind === "rallywave" || e.kind === "rallymark" || e.kind === "allyinvoke" || isGroundWeaponFx(e) || isGroundChampionFx(e) || e.kind === 'staffwave' || isHelmetFx(e.kind)) continue;
     if (e.kind === "corpse") {
       // A dead foe: its last pose is drawn fading out (see the draw loop below).
       const snap = e.data?.snap as Entity | undefined;
@@ -1697,6 +1701,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
     drawList.push(e);
   }
   visibleProps(s, cam.x, cam.y, viewW, viewH, drawList);
+  palaceDrawList(s, cam.x, cam.y, viewW, viewH, drawList);
   if (['boomerang', 'ring', 'harpoon', 'dagger'].includes(s.loadout?.weapon.id ?? '')) {
     attackProgress = weaponLaunchProgress(s);
     swingProgress = null;
@@ -1766,6 +1771,7 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
     if (e.kind === "redseawall") { drawRedSeaWallFx(ctx, e, camX, camY, s.now); continue; }
     if (e.kind === "redseaburst") { drawRedSeaBurstFx(ctx, e, camX, camY); continue; }
     if (e.kind === "prop") { drawProp(ctx, e, camX, camY, s.now); continue; }
+    if (e.kind === "palace") { drawPalacePart(ctx, e, camX, camY, s.now); continue; }
     if (e.kind === "throne") {
       // The v2 seated sprite already contains the throne; the empty procedural
       // throne only shows once Ramses has left it.
@@ -1859,10 +1865,11 @@ function draw(ctx: CanvasRenderingContext2D, cnv: HTMLCanvasElement, s: GameStat
   for (const id of statues.keys()) if (!(Number(s.entities.get(id)?.data?.stoneUntil ?? 0) > s.now)) statues.delete(id);
 
 
-  // Ramses' transformation / fall effects cover him and everyone near.
+  // Ramses' transformation / fall effects and champion arrivals cover everyone near.
   for (const e of s.entities.values()) {
     if (e.kind === "ramsesmorph") drawRamsesMorph(ctx, e, camX, camY);
     else if (e.kind === "rallywave" || e.kind === "rallymark") drawRallyFx(ctx, e, s, camX, camY);
+    else if (e.kind === "allyinvoke") drawChampionArrival(ctx, e, s, camX, camY);
   }
   // Primordial Waters wave rolls over everyone, one layer above the NPCs.
   for (const e of s.entities.values()) if (e.kind === 'staffwave') drawWeaponEntity(ctx, e, s, camX, camY);

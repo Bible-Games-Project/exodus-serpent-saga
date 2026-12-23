@@ -181,6 +181,8 @@ export type GameState = {
   obstacles?: Array<{ pos: Vec2; r: number; tall?: boolean }>;
   /** Desert scenery (props.ts): not entities; solid ones also add circles to `obstacles`. */
   props?: import("./props").Prop[];
+  /** Ramses' palace hall around his throne (ramsesPalace.ts); not entities either. */
+  palace?: import("./ramsesPalace").Palace;
 
   // Player-progression modular systems.
   passives?: { maxHp?: number; speed?: number; damage?: number; magnet?: number; shield?: number };

@@ -22,7 +22,8 @@ import { findChampion } from "./shopCatalog";
 import { ENEMY_DEFS, enemyTick, makeEnemy, pickEnemyKind, KNIGHT_LANCE_DMG, knockTaken } from "./enemies";
 import { spawnRamses, tickRamses } from "./ramses";
 import { spawnRamsesMorph } from "./ramsesMorphFx";
-import { applyRallyToNewEnemy, rallySpeedMul, tickRamsesRally } from "./ramsesRally";
+import { rallySpeedMul, tickRamsesRally } from "./ramsesRally";
+import { CHAMPION_ARRIVAL_SECONDS } from "./championArrivalFx";
 import { MOSES_ART, MOSES_ATTACK, mosesStaffTip, mosesSwingAngle } from "./mosesGameArt";
 import { SOLDIER_PUNCH_DUR } from "./soldierArt";
 import { DOG_POUNCE_DUR } from "./dogArt";
@@ -1351,7 +1352,6 @@ function spawnEnemies(state: GameState, dt: number, ratePerSec: number) {
     if (!kind) return;
     const def = ENEMY_DEFS[kind];
     const e = makeEnemy(state, kind, offscreenEnemySpawn(state, def.radius * 2));
-    applyRallyToNewEnemy(state, e);
     state.entities.set(e.id, e);
   }
 }
@@ -2891,7 +2891,7 @@ export function summonCompanion(state: GameState, npcId: import("./types").NpcId
       killEnemy(state, en);
     }
   }
-  spawnVisualHazard(state, "allyinvoke", ally.pos, 0.8, { seed: Math.floor(Math.random() * 99999), radius: def.invokeRadius });
+  spawnVisualHazard(state, "allyinvoke", ally.pos, CHAMPION_ARRIVAL_SECONDS, { seed: Math.floor(Math.random() * 99999), radius: def.invokeRadius });
   pushNotification(state, `+ ${def.name}`, "#ffd070");
   snd(state, "event.champion.summon");
 }

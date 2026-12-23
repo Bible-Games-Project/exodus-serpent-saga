@@ -8,7 +8,7 @@ import { createInitialState, update } from "./engine";
 import { makeEnemy } from "./enemies";
 import { updateEquipment, petrify } from "./equipment";
 import type { Entity } from "./types";
-import { offscreenTargets } from "./offscreenTargets";
+import { offscreenChampions, offscreenTargets } from "./offscreenTargets";
 
 test("Miriam I is the lowest damaging starter with one attack bar and two health bars", () => {
   const miriam = CHAMPIONS[0].evolutions[0];
@@ -76,6 +76,14 @@ test("Off-screen targets retain only the registered Ramses, never ordinary allie
   assert.deepEqual(offscreenTargets(state).map(e => e.kind), ["ramses"]);
   boss.kind = "miriam";
   assert.deepEqual(offscreenTargets(state), []);
+});
+test("Summoned champions get their own off-screen indicators", () => {
+  const state = createInitialState({ maxAttackIndex: -1, enemies: {}, ramses: false, ramsesLevel: 1, champions: { miriam: true, aaron: true } });
+  assert.deepEqual(offscreenChampions(state).map(e => e.kind).sort(), ["aaron", "miriam"]);
+  // An id that no longer points at that champion is skipped.
+  const miriam = state.entities.get(state.npcs.get("miriam")!)!;
+  state.entities.delete(miriam.id);
+  assert.deepEqual(offscreenChampions(state).map(e => e.kind), ["aaron"]);
 });
 function staffArena(staff: string, level: number) {
   const state = createInitialState({ maxAttackIndex: -1, enemies: {}, ramses: false, ramsesLevel: 1, equipment: { weapon: "branch", weaponLevel: 1, staff, staffLevel: level } });

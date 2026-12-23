@@ -147,7 +147,8 @@ export function drawAlly(ctx: CanvasRenderingContext2D, e: Entity, camX: number,
   ctx.beginPath(); ctx.ellipse(x, gy - 1, 14, 3.5, 0, 0, Math.PI * 2); ctx.fill();
 
   const summonUntil = d.summonUntil as number | undefined;
-  if (summonUntil && s.now < summonUntil) ctx.globalAlpha = 0.4 + 0.6 * (1 - (summonUntil - s.now));
+  // Summon: the champion takes shape inside the light column once it has landed.
+  if (summonUntil && s.now < summonUntil) ctx.globalAlpha = Math.max(0.05, Math.min(1, (0.88 - (summonUntil - s.now)) / 0.5));
   if (!im) { ctx.globalAlpha = 1; return true; }
 
   const moving = Math.hypot(e.vel.x, e.vel.y) > 5;
@@ -311,7 +312,8 @@ function drawStaffCast(ctx: CanvasRenderingContext2D, e: Entity, def: AllyDef, x
 /** Ally FX hazards. Returns true when handled. */
 export function drawAllyFx(ctx: CanvasRenderingContext2D, e: Entity, camX: number, camY: number, s: GameState): boolean {
   const k = e.kind;
-  if (k !== "allydust" && k !== "allysplash" && k !== "allyhorn" && k !== "allyinvoke") return false;
+  // (The summon "allyinvoke" is drawn above everyone by championArrivalFx.ts.)
+  if (k !== "allydust" && k !== "allysplash" && k !== "allyhorn") return false;
   const d = e.data ?? {};
   const maxT = (d.maxTtl as number) ?? 0.5;
   const life = Math.max(0, Math.min(1, (e.ttl ?? 0) / maxT));
@@ -366,17 +368,6 @@ export function drawAllyFx(ctx: CanvasRenderingContext2D, e: Entity, camX: numbe
         const a = ang + (i / (segs - 1) - 0.5) * 1.1;
         sq(x + Math.cos(a) * rr, y + Math.sin(a) * rr, P * (w === 0 ? 2 : 1) , w % 2 ? "#f6e2a8" : "#e1a256");
       }
-    }
-  } else {
-    // Invocation: rising golden pillar + outward ring of sand pixels.
-    ctx.globalAlpha = life * 0.5;
-    ctx.fillStyle = "#fbd98f";
-    ctx.fillRect(Math.round(x - 12), Math.round(y - 110), 24, 120);
-    ctx.globalAlpha = life;
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + rnd(seed, i) * 0.2;
-      const r = R * g * (0.85 + rnd(seed, i + 40) * 0.15);
-      sq(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.5, P * 2, i % 2 ? "#f6c674" : "#e6d3ab");
     }
   }
   ctx.restore();

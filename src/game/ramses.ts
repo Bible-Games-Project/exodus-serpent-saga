@@ -10,6 +10,7 @@ import { offscreenEnemySpawn } from "./enemySpawn";
 import { weaponMuzzle } from "./muzzles";
 import { RAMSES_CAST_WINDUP as CAST_WINDUP, RAMSES_CHARGE_REAR as CHARGE_REAR, RAMSES_HORSE_GALLOP_RAD_PER_PX, RAMSES_HORSE_WALK_RAD_PER_PX } from "./ramsesHorseArt";
 import { spawnRamsesMorph } from "./ramsesMorphFx";
+import { buildRamsesPalace, removeRamsesPalace } from "./ramsesPalace";
 
 /**
  * Top-down tilt of the leap landing marker: the target is drawn squashed to
@@ -46,7 +47,8 @@ export function leapDuration(len: number): number {
 }
 
 export function spawnRamses(state: GameState): void {
-  const spawn = offscreenEnemySpawn(state, 72);
+  // The palace hall reaches ~280 px around the throne: place it fully off screen.
+  const spawn = offscreenEnemySpawn(state, 290);
   const cx = spawn.x;
   const cy = spawn.y;
 
@@ -102,6 +104,7 @@ export function spawnRamses(state: GameState): void {
   state.entities.set(throne.id, throne);
   clearPropsNear(state, thronePos, 150);
   state.obstacles?.push({ pos: thronePos, r: 40 });
+  buildRamsesPalace(state, cx, cy);
 }
 
 /** Test Map: take Ramses (and his throne) off the map; turning him back on spawns a fresh one. */
@@ -109,6 +112,7 @@ export function removeRamses(state: GameState): void {
   state.ramsesPending = false;
   if (state.ramsesId != null) state.entities.delete(state.ramsesId);
   state.ramsesId = undefined;
+  removeRamsesPalace(state);
   for (const [id, e] of state.entities) {
     if (e.kind !== "throne") continue;
     state.entities.delete(id);
@@ -155,8 +159,9 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     if (shouldBeActive && !d.active) {
       d.active = true;
       snd(state, "boss.appear"); snd(state, "boss.wake", r.pos);
+      if (d.seated) spawnRamsesMorph(state, r, "morph");
       d.seated = false;
-      spawnRamsesMorph(state, r, "morph");
+      d.guard = false;
       d.leapCd = 5;
       d.atkPhase = "idle";
       d.atkT = 0;
@@ -167,6 +172,8 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     if (lvl === 1 && d.active && d.leapPhase !== "airborne") {
       d.active = false;
       d.seated = true;
+      d.guard = false;
+      d.guardReturn = false;
       d.leapPhase = "idle";
       d.atkPhase = "idle";
       r.pos.x = d.throneX as number;
@@ -180,8 +187,9 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     if (!d.active && state.level >= 18) {
       d.active = true;
       snd(state, "boss.appear"); snd(state, "boss.wake", r.pos);
+      if (d.seated) spawnRamsesMorph(state, r, "morph");
       d.seated = false;
-      spawnRamsesMorph(state, r, "morph");
+      d.guard = false;
       d.leapCd = 5;
       d.atkPhase = "idle";
       d.atkT = 0;
@@ -194,9 +202,12 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
     // Player level 50: Ramses rides his horse.
     if (!d.mounted && state.level >= 50) { mount(r); spawnRamsesMorph(state, r, "morph"); }
   }
-  if (!d.active) {
+  // Before he takes the field he guards his throne: Moses walking up to it
+  // makes him rise and fight on foot until Moses leaves, then he sits again.
+  if (!d.active && !throneGuard(state, r, dt, helpers)) {
     return;
   }
+  const guardMul = d.active ? 1 : GUARD_DMG_MUL;
 
 
   const phase = d.leapPhase as string;
@@ -227,7 +238,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
         d.crackSeed = 1 + Math.random() * 999;
         snd(state, "boss.smash", r.pos);
         if (dist2(r.pos, p.pos) < SMASH_R * SMASH_R && !isInvuln(state)) {
-          damagePlayer(state, 38, false, r);
+          damagePlayer(state, 38 * guardMul, false, r);
           state.damageImpactKind = "ramses";
           resolvePlayerDefeat(state);
         }
@@ -270,7 +281,7 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
 
     // Contact damage (on foot; the horse rams instead, see tickMounted)
     if (!mounted && dist2(r.pos, p.pos) < (r.radius + p.radius) ** 2 && !isInvuln(state)) {
-      damagePlayer(state, 30 * dt, false, r);
+      damagePlayer(state, 30 * dt * guardMul, false, r);
       state.damageImpactKind = "ramses";
       resolvePlayerDefeat(state);
     }
@@ -338,6 +349,74 @@ export function tickRamses(state: GameState, dt: number, helpers: { resolveObsta
       d.leapDur = LEAP_AIR;
     }
   }
+}
+
+/**
+ * Throne guard (2026-12-23: a seated Ramses defends himself when Moses comes
+ * close). Before Ramses takes the field, Moses coming within GUARD_WAKE of
+ * the throne makes him rise (same flash as his later awakening); he then
+ * fights with his normal on-foot staff smash, at GUARD_DMG_MUL damage. Once
+ * Moses is GUARD_LEASH away he walks back (GUARD_WALK px/s; after
+ * GUARD_RETURN_MAX seconds he reappears on the throne in a flash) and sits
+ * down again (healed by the throne lock in engine.ts), staying seated at
+ * least GUARD_REST seconds. Returns true while the on-foot combat code should
+ * run this frame.
+ */
+const GUARD_WAKE = 240, GUARD_LEASH = 470, GUARD_REST = 2, GUARD_WALK = 80, GUARD_RETURN_MAX = 8;
+const GUARD_DMG_MUL = 0.7;
+function throneGuard(
+  state: GameState, r: Entity, dt: number,
+  helpers: { resolveObstacles: (pos: Vec2, r: number, mover?: Entity) => void },
+): boolean {
+  const d = r.data!;
+  if (d.downedUntil != null || d.mounted) return false;
+  const W = state.worldW, H = state.worldH;
+  const tx = d.throneX as number, ty = d.throneY as number;
+  const mosesD = Math.hypot(wrapD(state.player.pos.x, tx, W), wrapD(state.player.pos.y, ty, H));
+  if (d.seated) {
+    if (mosesD < GUARD_WAKE && state.now >= ((d.guardRestUntil as number) ?? 0) && state.player.hp > 0) {
+      d.seated = false;
+      d.guard = true;
+      d.guardReturn = false;
+      d.atkPhase = "idle";
+      d.atkT = 0;
+      d.atkCd = 0.9; // a moment to see him stand before the first blow
+      d.leapPhase = "idle";
+      snd(state, "boss.wake", r.pos);
+      spawnRamsesMorph(state, r, "morph");
+    }
+    return false;
+  }
+  if (!d.guard) return false;
+  if (mosesD > GUARD_LEASH) {
+    if (!d.guardReturn) d.guardReturnAt = state.now;
+    d.guardReturn = true;
+  } else if (mosesD < GUARD_WAKE) d.guardReturn = false;
+  // A blow already under way finishes first.
+  if (!d.guardReturn || ((d.atkPhase as string) ?? "idle") !== "idle") return true;
+  const dx = wrapD(tx, r.pos.x, W), dy = wrapD(ty, r.pos.y, H);
+  const dd = Math.hypot(dx, dy);
+  // Walls in the way (e.g. lured behind the palace): after a while he simply
+  // reappears on his throne in a flash instead of pushing into them forever.
+  const stuck = state.now - ((d.guardReturnAt as number) ?? state.now) > GUARD_RETURN_MAX;
+  if (dd < 4 || stuck) {
+    d.seated = true;
+    d.guard = false;
+    d.guardReturn = false;
+    d.guardRestUntil = state.now + GUARD_REST;
+    r.pos.x = tx; r.pos.y = ty;
+    r.facing = -1;
+    spawnRamsesMorph(state, r, "morph");
+    return false;
+  }
+  const step = Math.min(dd, GUARD_WALK * dt);
+  r.pos.x += (dx / dd) * step;
+  r.pos.y += (dy / dd) * step;
+  r.facing = dx > 0 ? 1 : -1;
+  // The last stretch onto the dais ignores the throne's own collider.
+  if (dd > 90) helpers.resolveObstacles(r.pos, r.radius, r);
+  r.pos.x = wrapTo(r.pos.x, W); r.pos.y = wrapTo(r.pos.y, H);
+  return false;
 }
 
 function mount(r: Entity): void {
