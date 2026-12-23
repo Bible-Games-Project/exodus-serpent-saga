@@ -24,7 +24,7 @@ function face(e: Entity, dead: boolean, color: Record<string, string>) {
   if (!image) { image = new Image(); image.src = url; images.set(url, image); }
   if (!image.complete || !image.naturalWidth) return null;
   const canvas = document.createElement('canvas'); canvas.width = 24; canvas.height = 24;
-  const ctx = canvas.getContext('2d'); if (!ctx) return null;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }); if (!ctx) return null;
   ctx.imageSmoothingEnabled = false;
   if (e.kind === 'ramses') ctx.drawImage(image, 3, 0, 65, 54, 0, 0, 24, 24);
   else if (portraits[e.kind]) ctx.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight, 0, 0, 24, 24);

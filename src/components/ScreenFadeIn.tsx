@@ -3,31 +3,41 @@ import { useEffect, useRef, useState } from "react";
 /**
  * Safety cap: if a picture never arrives (broken file, dead connection) the
  * screen still shows after this long (ms). The maintainer wants screens hidden
- * until their pictures are really there (2026-12-02), so this is only a backstop.
+ * until their pictures are really there (2026-12-02), so this is only a backstop
+ * (was 12 s; lowered 2026-12-23 because the dots looked like a hang).
  */
-const MAX_WAIT = 12000;
+const MAX_WAIT = 5000;
+/** One picture never holds the cover longer than this (ms): some browsers settle decode() very late. */
+const PER_IMAGE = 2500;
 /** The fade itself (maintainer request, 2026-12-01: 1 s, then halved to 0.5 s). */
 const FADE_MS = 500;
 /** After this long behind the cover, show small loading dots so it doesn't look frozen (ms). */
 const DOTS_AFTER = 700;
 
-/** Resolves once the picture is downloaded and decoded (or failed: never block on a broken one). */
+/**
+ * Resolves once the picture is downloaded and decoded, failed (never block on
+ * a broken one) or PER_IMAGE has passed. decode() is raced with the load event
+ * because some browsers settle it late (or never, for detached images).
+ */
 function imgReady(img: HTMLImageElement): Promise<unknown> {
-  if (img.complete && img.naturalWidth === 0 && img.currentSrc) return Promise.resolve();
-  return img.decode().catch(() =>
-    img.complete
-      ? undefined
-      : new Promise((ok) => {
-          img.addEventListener("load", ok, { once: true });
-          img.addEventListener("error", ok, { once: true });
-        }),
-  );
+  if (img.complete) return img.naturalWidth ? img.decode().catch(() => undefined).then(() => undefined) : Promise.resolve();
+  return new Promise((ok) => {
+    const done = () => ok(undefined);
+    img.addEventListener("load", () => void img.decode().then(done, done), { once: true });
+    img.addEventListener("error", done, { once: true });
+    img.decode().then(done, () => undefined);
+  });
 }
 
+const capped = (p: Promise<unknown>) => Promise.race([p, new Promise((ok) => window.setTimeout(ok, PER_IMAGE))]);
+
+/** Kept referenced so the browser doesn't drop them before they settle. */
+const warming = new Set<HTMLImageElement>();
 function urlReady(url: string): Promise<unknown> {
   const img = new Image();
+  warming.add(img);
   img.src = url;
-  return img.decode().catch(() => undefined);
+  return imgReady(img).finally(() => warming.delete(img));
 }
 
 /** Lazy images outside the viewport never load on their own: don't wait for them. */
@@ -59,14 +69,14 @@ export function ScreenFadeIn({ images = [] }: { images?: string[] }) {
     const fresh = () =>
       root ? [...root.querySelectorAll("img")].filter((i) => !seen.has(i) && onScreen(i)) : [];
     const waitAll = async () => {
-      await Promise.all(images.map(urlReady));
+      await Promise.all(images.map((u) => capped(urlReady(u))));
       // Keep looking until a pass finds no new pictures: some render after mount.
       for (let pass = 0; pass < 10 && alive; pass++) {
         await nextFrame();
         const batch = fresh();
         if (!batch.length && pass > 0) break;
         batch.forEach((i) => seen.add(i));
-        await Promise.all(batch.map(imgReady));
+        await Promise.all(batch.map((i) => capped(imgReady(i))));
       }
     };
     void waitAll().then(go);

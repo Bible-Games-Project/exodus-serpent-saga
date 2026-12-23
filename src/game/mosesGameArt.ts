@@ -369,7 +369,8 @@ function freeArmLayers(body: HTMLImageElement): typeof armCache {
   const { W, H } = V2;
   const mk = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
   const b = mk(), a = mk();
-  const bc = b.getContext("2d"), ac = a.getContext("2d");
+  // CPU-backed: reading pixels back from a GPU canvas stalls the first frames for seconds.
+  const bc = b.getContext("2d", { willReadFrequently: true }), ac = a.getContext("2d", { willReadFrequently: true });
   if (!bc || !ac) return null;
   bc.drawImage(body, 0, 0, W, H);
   const src = bc.getImageData(0, 0, W, H);
