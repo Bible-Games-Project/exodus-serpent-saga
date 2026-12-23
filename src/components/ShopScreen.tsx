@@ -2,6 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { preloadGameImages } from "@/lib/preloadImages";
 import { ScreenFadeIn } from "@/components/ScreenFadeIn";
+import { DevPlayDialog } from "@/components/DevPlayDialog";
+import { hasDevAccess } from "@/lib/devAccess";
+import { setDevLoadoutActive } from "@/lib/devLoadout";
 import { Link } from "@tanstack/react-router";
 import { PixelIcon } from "./PixelIcon";
 import { Button } from "./ui/button";
@@ -88,6 +91,10 @@ export function ShopScreen() {
 
   const items = CATEGORY_ITEMS[category];
   const currentItem = items.find((i) => i.id === selectedItem) ?? null;
+  // Preview only: Play opens the test-run picker (any item, any level).
+  const [devAccess, setDevAccess] = useState(false);
+  const [devPlay, setDevPlay] = useState(false);
+  useEffect(() => setDevAccess(hasDevAccess()), []);
   const currentChampion = CHAMPIONS.find((c) => c.id === selectedChampion) ?? null;
 
   return (
@@ -108,8 +115,13 @@ export function ShopScreen() {
             <span className="font-display text-sm">{formatCoins(save.coins)}</span>
           </div>
         </div>
-        <Link to="/play" className="cover-button cover-button-primary pixel-btn-press font-display uppercase">Play ▶</Link>
+        {devAccess ? (
+          <button type="button" onClick={() => setDevPlay(true)} className="cover-button cover-button-primary pixel-btn-press font-display uppercase">Play ▶</button>
+        ) : (
+          <Link to="/play" onClick={() => setDevLoadoutActive(false)} className="cover-button cover-button-primary pixel-btn-press font-display uppercase">Play ▶</Link>
+        )}
       </header>
+      {devPlay && <DevPlayDialog onClose={() => setDevPlay(false)} />}
 
       {notice && (
         <div

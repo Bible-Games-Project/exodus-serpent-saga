@@ -1,7 +1,8 @@
 // Applies the shop loadout to a run. Reads the saved equipment once at run
 // start and exposes the multipliers the engine consults every frame.
-import { findItem, type Evolution } from "./shopCatalog";
+import { CATEGORY_ITEMS, findItem, type Evolution, type ShopCategory } from "./shopCatalog";
 import { loadShop, ownedChampions } from "@/lib/shopSave";
+import { activeDevLoadout } from "@/lib/devLoadout";
 import type { GameState } from "./types";
 import { applyShieldCapacity } from "./helmets";
 
@@ -13,9 +14,15 @@ export type Loadout = {
   footwear: { id: string; speedPct: number };
 };
 
-function equippedEvo(category: keyof ReturnType<typeof loadShop>["equipped"]): Evolution | null {
-  const slot = loadShop().equipped[category];
-  const item = findItem(slot.itemId);
+/** The equipped slots: the dev pick when this run was started with it (preview only), else the shop save. */
+function equippedSlots() {
+  return activeDevLoadout()?.equipped ?? loadShop().equipped;
+}
+
+function equippedEvo(category: ShopCategory): Evolution | null {
+  const slot = equippedSlots()[category];
+  // Ids repeat across categories: look in the slot's own category first.
+  const item = CATEGORY_ITEMS[category].find((i) => i.id === slot.itemId) ?? findItem(slot.itemId);
   return item?.evolutions.find((e) => e.level === slot.evolution) ?? null;
 }
 
@@ -25,7 +32,7 @@ export function getLoadout(): Loadout {
   const f = equippedEvo("food");
   const sh = equippedEvo("shield");
   const fw = equippedEvo("footwear");
-  const s = loadShop();
+  const s = { equipped: equippedSlots() };
   return {
     weapon: { id: s.equipped.weapon.itemId, evolution: s.equipped.weapon.evolution, dmg: w?.dmg ?? 0.5 },
     staff: { id: s.equipped.staff.itemId, evolution: s.equipped.staff.evolution, magicPct: st?.magicPct ?? 0 },
@@ -68,5 +75,7 @@ export function foodRegen(state: GameState): number {
 
 /** Champions the player owns in the shop and may summon (id + selected evolution). */
 export function summonableChampions(): Array<{ id: string; evolution: number }> {
+  const dev = activeDevLoadout();
+  if (dev) return Object.entries(dev.champions).filter(([, lv]) => lv > 0).map(([id, evolution]) => ({ id, evolution }));
   return ownedChampions();
 }

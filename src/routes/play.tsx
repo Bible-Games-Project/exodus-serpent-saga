@@ -5,6 +5,7 @@ import { ScreenFadeIn } from "@/components/ScreenFadeIn";
 import { GAME_IMAGE_URLS } from "@/lib/gameImageUrls";
 import { GameCanvas } from "@/game/GameCanvas";
 import { submitScore } from "@/lib/leaderboard";
+import { activeDevLoadout } from "@/lib/devLoadout";
 import { PixelIcon, HOME_ART, GEAR_ART } from "@/components/PixelIcon";
 import { PixelModal, PixelActionButton, GameSettingsDialog } from "@/components/GameSettingsDialog";
 
@@ -55,6 +56,8 @@ function PlayPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const navigate = useNavigate();
   const portrait = useLandscapeOnly();
+  // Runs started from the dev Play picker never post to the shared leaderboard.
+  const [devRun] = useState(() => activeDevLoadout() !== null);
 
 
 
@@ -134,7 +137,9 @@ function PlayPage() {
               <Stat label="Time" value={formatTime(gameOver.survivalSeconds)} />
               <Stat label="Kills" value={gameOver.kills} />
             </div>
-            {!submitted ? (
+            {devRun ? (
+              <p className="font-pixel text-xs uppercase tracking-wider text-[#8a5a2c]">Test run (dev items): score not submitted</p>
+            ) : !submitted ? (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
