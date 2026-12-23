@@ -1,6 +1,6 @@
 import { drawOffscreenIndicators } from "./offscreenIndicators";
 import { ChampionArt } from "@/components/ChampionArt";
-import { DialoguePanel } from "./DialoguePanel";
+import { CinematicBars, DialoguePanel } from "./DialoguePanel";
 import { preloadGameImages } from "@/lib/preloadImages";
 import { BONUS_ART, STAFF_ART, SWORD_ART } from "./uiIcons";
 import { BONUS_ICON, ICON_V2, PASSIVE_ICON, PLAGUE_ICON, iconImage } from "./iconArt";
@@ -350,6 +350,7 @@ export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Pr
       />
       {s && (
         <>
+          <CinematicBars state={s} />
           <div className="pointer-events-none absolute inset-0">
             <HUD state={s} tick={uiTick} />
           </div>

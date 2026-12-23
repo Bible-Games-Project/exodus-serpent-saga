@@ -32,6 +32,22 @@ type Showing = { line: QueuedLine; key: number };
  * rally shout put at the front of the queue cuts the current line, which is
  * said again afterwards.
  */
+/** Black bars top and bottom while the intro plays (the game keeps running between them). */
+export function CinematicBars({ state }: { state: GameState }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const id = window.setInterval(() => setOn(!!state.cinematic && !state.gameOver), 150);
+    return () => window.clearInterval(id);
+  }, [state]);
+  const bar = (top: boolean) => (
+    <div
+      className="absolute inset-x-0 bg-black"
+      style={{ [top ? "top" : "bottom"]: 0, height: "9vh", transform: on ? "none" : `translateY(${top ? "-100%" : "100%"})`, transition: "transform 900ms ease-in-out" }}
+    />
+  );
+  return <div className="pointer-events-none absolute inset-0 overflow-hidden">{bar(true)}{bar(false)}</div>;
+}
+
 export function DialoguePanel({ state, scale }: { state: GameState; scale: number }) {
   const [showing, setShowing] = useState<Showing | null>(null);
   const [visible, setVisible] = useState(false);
@@ -43,6 +59,7 @@ export function DialoguePanel({ state, scale }: { state: GameState; scale: numbe
     const start = (line: QueuedLine) => {
       const my = ++seq.current;
       cur.current = { line, endsAt: Infinity };
+      state.cinematic = !!line.intro;
       setShowing({ line, key: my });
       setVisible(true);
       // Warm up the next line of the same exchange.
@@ -57,7 +74,7 @@ export function DialoguePanel({ state, scale }: { state: GameState; scale: numbe
     const id = window.setInterval(() => {
       const q = state.dialogueQueue;
       if (state.gameOver) {
-        if (cur.current) { cur.current = null; stopVoiceLine(); setVisible(false); }
+        if (cur.current) { cur.current = null; state.cinematic = false; stopVoiceLine(); setVisible(false); }
         if (q?.length) q.length = 0;
         return;
       }
@@ -71,9 +88,9 @@ export function DialoguePanel({ state, scale }: { state: GameState; scale: numbe
       }
       if (c && performance.now() < c.endsAt) return;
       if (q?.length) start(q.shift()!);
-      else if (c) { cur.current = null; setVisible(false); }
+      else if (c) { cur.current = null; state.cinematic = false; setVisible(false); }
     }, 120);
-    return () => { alive = false; window.clearInterval(id); stopVoiceLine(); };
+    return () => { alive = false; window.clearInterval(id); state.cinematic = false; stopVoiceLine(); };
   }, [state]);
 
   if (!showing) return null;

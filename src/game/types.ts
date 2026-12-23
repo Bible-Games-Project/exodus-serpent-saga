@@ -223,6 +223,10 @@ export type GameState = {
   dialogueNext?: number;
   /** Lines waiting to be shown/voiced by the dialogue panel (GameCanvas consumes them). */
   dialogueQueue?: import("./pharaohDialogue").QueuedLine[];
+  /** The burning-bush intro (God speaking) has been queued this run. */
+  introQueued?: boolean;
+  /** Set by the dialogue overlay while the intro plays (cinematic bars). */
+  cinematic?: boolean;
   /** Push on Moses (world px/s) from Ramses' horse ramming him; fades out fast. */
   playerShove?: { x: number; y: number };
 

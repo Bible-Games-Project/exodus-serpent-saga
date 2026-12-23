@@ -73,15 +73,38 @@ export const RALLY_LINES: Array<DialogueLine & { ref: string }> = [
   { ref: "Exodus 15:9", text: "I will draw my sword; my hand will destroy them." },
 ].map((l, i) => ({ ...l, id: `rally-${i + 1}`, who: "ramses" as const }));
 
+/**
+ * The intro (maintainer, 2026-12-23): God speaks to Moses from the burning
+ * bush at the start of every run (Exodus 3, BSB), while the player can
+ * already move and fight. The overlay shows cinematic bars while it plays.
+ */
+export const INTRO_LINES: Array<DialogueLine & { ref: string }> = [
+  { who: "god", ref: "Exodus 3:4", text: "Moses, Moses!" },
+  { who: "moses", ref: "Exodus 3:4", text: "Here I am." },
+  { who: "god", ref: "Exodus 3:5", text: "Do not come any closer. Take off your sandals, for the place where you are standing is holy ground." },
+  { who: "god", ref: "Exodus 3:6", text: "I am the God of your father, the God of Abraham, the God of Isaac, and the God of Jacob." },
+  { who: "god", ref: "Exodus 3:7", text: "I have indeed seen the affliction of My people in Egypt. I have heard them crying out because of their oppressors, and I am aware of their sufferings." },
+  { who: "god", ref: "Exodus 3:10", text: "Therefore, go! I am sending you to Pharaoh to bring My people the Israelites out of Egypt." },
+  { who: "moses", ref: "Exodus 3:11", text: "Who am I, that I should go to Pharaoh and bring the Israelites out of Egypt?" },
+  { who: "god", ref: "Exodus 3:12", text: "I will surely be with you." },
+  { who: "god", ref: "Exodus 3:14", text: "I AM WHO I AM." },
+].map((l, i) => ({ ...l, who: l.who as Speaker, id: `intro-${i + 1}` }));
+/** The intro starts this long after the run begins (s), once the screen has faded in. */
+export const INTRO_AT = 1.2;
+
 /** First exchange after this many seconds survived, then one every DIALOGUE_EVERY. */
 export const DIALOGUE_FIRST = 40;
 export const DIALOGUE_EVERY = 100;
 
-export type QueuedLine = DialogueLine & { ref: string; rally?: boolean };
+export type QueuedLine = DialogueLine & { ref: string; rally?: boolean; intro?: boolean };
 
 /** Called every frame from the engine: queues the next exchange when it is due. */
 export function tickDialogue(s: GameState): void {
   if (s.testMap) return;
+  if (!s.introQueued && s.survivalSeconds >= INTRO_AT) {
+    s.introQueued = true;
+    (s.dialogueQueue ??= []).push(...INTRO_LINES.map((l) => ({ ...l, intro: true })));
+  }
   const next = s.dialogueNext ?? 0;
   if (next >= EXCHANGES.length) return;
   if (s.survivalSeconds < DIALOGUE_FIRST + next * DIALOGUE_EVERY) return;
@@ -99,5 +122,6 @@ export function queueRallyLine(s: GameState, rallyNumber: number): void {
 
 /** Text as it is sent to the voice (no typographic quotes, "LORD" read as a word). */
 export function spokenText(text: string): string {
+  if (text === "I AM WHO I AM.") return "I am who I am.";
   return text.replace(/‘/g, "").replace(/’/g, "'").replace(/LORD/g, "Lord");
 }
