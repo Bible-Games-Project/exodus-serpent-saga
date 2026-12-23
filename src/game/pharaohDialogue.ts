@@ -13,7 +13,7 @@ import type { GameState } from "./types";
  * src/assets/dialogue/<id>.mp3 (one file per line, id = `x<exchange>-<line>`
  * or `rally-<n>`).
  */
-export type Speaker = "moses" | "ramses";
+export type Speaker = "moses" | "ramses" | "god";
 export type DialogueLine = { id: string; who: Speaker; text: string };
 export type Exchange = { ref: string; lines: DialogueLine[] };
 

@@ -22,7 +22,11 @@ const readSeconds = (text: string) => 1.6 + text.length * 0.055;
 type Showing = { line: QueuedLine; key: number };
 
 /**
- * The Moses–Ramses dialogue panel (pharaohDialogue.ts). It takes lines from
+ * The dialogue overlay (pharaohDialogue.ts): the speaker's big portrait in
+ * the bottom-left (Moses) or bottom-right (Ramses) corner, no frame, and the
+ * subtitle over a soft bottom shade; God (the intro) has no portrait and a
+ * centred golden subtitle. It sits above the level-up choice (z-30) but never
+ * takes the pointer, so blessings can still be picked. It takes lines from
  * `state.dialogueQueue` one at a time, speaks each one and shows its subtitle,
  * while the game keeps running underneath (it never takes the pointer). A
  * rally shout put at the front of the queue cuts the current line, which is
@@ -74,54 +78,77 @@ export function DialoguePanel({ state, scale }: { state: GameState; scale: numbe
 
   if (!showing) return null;
   const { line } = showing;
-  const moses = line.who === "moses";
-  const solo = !!line.rally; // Ramses alone, rallying his army.
-  const size = Math.round(76 * scale);
-  const portrait = (who: "moses" | "ramses") => {
-    const active = line.who === who;
-    return (
-      <div
-        className="shrink-0 overflow-hidden border-[3px] border-[#2b1d14]"
-        style={{
-          width: size, height: size,
-          background: who === "moses" ? "linear-gradient(#d9b77a, #a8763f)" : "linear-gradient(#e0a25a, #8a3a22)",
-          boxShadow: active ? "0 0 0 2px #e9c168, 0 4px 0 0 rgba(43,29,20,0.7)" : "0 4px 0 0 rgba(43,29,20,0.7)",
-          filter: active ? "none" : "grayscale(0.6) brightness(0.65)",
-          transform: active ? "translateY(-3px)" : "none",
-          transition: "filter 200ms, transform 200ms",
-        }}
-      >
-        <img src={who === "moses" ? mosesPortrait : ramsesPortrait} alt={who === "moses" ? "Moses" : "Ramses"} className="h-full w-full object-cover" draggable={false} />
-      </div>
-    );
-  };
+  const who = line.who;
+  const god = who === "god";
+  const left = who === "moses";
+  // 4x the old 76 px tile (maintainer, 2026-12-23), but never more than about half the screen height.
+  const size = `min(${Math.round(304 * scale)}px, 50vh)`;
+  // Above the bottom HUD row (level, time, kills).
+  const pad = Math.round(28 + 74 * scale);
+  const name = who === "moses" ? "Moses" : who === "ramses" ? "Ramses" : "God";
+  const nameColor = god ? "#ffe9a8" : left ? "#f3d28c" : "#ff9a78";
 
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 flex justify-center px-2"
-      style={{ bottom: Math.round(28 + 74 * scale), opacity: visible ? 1 : 0, transition: `opacity ${FADE_MS}ms` }}
+      className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
+      style={{ opacity: visible ? 1 : 0, transition: `opacity ${FADE_MS}ms` }}
     >
-      <div className="flex items-end gap-2" style={{ width: `min(94vw, ${Math.round(720 * scale)}px)` }}>
-        {!solo && portrait("moses")}
-        <div
-          key={showing.key}
-          className="min-w-0 flex-1 border-[3px] border-[#2b1d14] bg-[rgba(254,239,190,0.94)] px-3 py-1.5"
+      {/* No box: a soft shade from the bottom edge so the subtitle reads on any ground. */}
+      <div
+        className="absolute inset-x-0 bottom-0"
+        style={{
+          height: `max(${Math.round(230 * scale)}px, 38vh)`,
+          background: god
+            ? "linear-gradient(to top, rgba(28,18,4,0.78), rgba(28,18,4,0.45) 50%, rgba(28,18,4,0))"
+            : "linear-gradient(to top, rgba(18,10,4,0.82), rgba(18,10,4,0.5) 48%, rgba(18,10,4,0))",
+        }}
+      />
+      {!god && (
+        <img
+          key={who}
+          src={left ? mosesPortrait : ramsesPortrait}
+          alt={name}
+          draggable={false}
+          className="pixel-crisp absolute bottom-0"
           style={{
-            boxShadow: "0 4px 0 0 rgba(43,29,20,0.7)",
-            borderColor: solo ? "#8a2414" : "#2b1d14",
-            textAlign: moses ? "left" : "right",
-            animation: "exodus-dialogue-in 220ms ease-out",
+            width: size, height: size,
+            [left ? "left" : "right"]: 0,
+            filter: "drop-shadow(0 0 10px rgba(0,0,0,0.45))",
+            animation: `${left ? "exodus-dialogue-left" : "exodus-dialogue-right"} 260ms ease-out`,
           }}
+        />
+      )}
+      <div
+        key={showing.key}
+        className="absolute"
+        style={{
+          bottom: pad,
+          left: god ? "8vw" : left ? `calc(${size} * 0.86)` : "4vw",
+          right: god ? "8vw" : left ? "4vw" : `calc(${size} * 0.86)`,
+          textAlign: god ? "center" : left ? "left" : "right",
+          animation: "exodus-dialogue-in 220ms ease-out",
+          textShadow: "0 1px 0 rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.7)",
+        }}
+      >
+        <div
+          className="font-display text-[10px] uppercase tracking-[0.16em]"
+          style={{ color: nameColor, textShadow: god ? "0 0 10px rgba(255,214,120,0.9), 0 1px 0 rgba(0,0,0,0.9)" : undefined }}
         >
-          <div className="font-display flex items-baseline gap-2 text-[10px] uppercase tracking-[0.14em]" style={{ justifyContent: moses ? "flex-start" : "flex-end", color: moses ? "#4a2c10" : "#8a2414" }}>
-            <span>{moses ? "Moses" : "Ramses"}</span>
-            <span className="text-[#7a5a3a] normal-case tracking-normal">{line.ref}</span>
-          </div>
-          <p className="text-[#3a2412]" style={{ fontSize: Math.max(11, Math.round(13 * scale)), lineHeight: 1.3 }}>{line.text}</p>
+          {name}
+          <span className="ml-2 normal-case tracking-normal text-[#d9c39a]/80">{line.ref}</span>
         </div>
-        {portrait("ramses")}
+        <p
+          className="inline-block max-w-[46rem] text-[#fff4dc]"
+          style={{ fontSize: Math.max(12, Math.round(15 * scale)), lineHeight: 1.32, color: god ? "#fff1c8" : undefined }}
+        >
+          {line.text}
+        </p>
       </div>
-      <style>{`@keyframes exodus-dialogue-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }`}</style>
+      <style>{`
+        @keyframes exodus-dialogue-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+        @keyframes exodus-dialogue-left { from { opacity: 0; transform: translateX(-18%); } to { opacity: 1; transform: none; } }
+        @keyframes exodus-dialogue-right { from { opacity: 0; transform: translateX(18%); } to { opacity: 1; transform: none; } }
+      `}</style>
     </div>
   );
 }
