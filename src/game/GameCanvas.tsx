@@ -254,7 +254,7 @@ export function GameCanvas({ onGameOver, paused, onTogglePause, testConfig }: Pr
     let gameOverFired = false;
 
     const loop = (t: number) => {
-      const dt = Math.min(0.05, (t - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (t - last) / 1000));
       last = t;
       const s = stateRef.current;
       let ix = 0, iy = 0;
